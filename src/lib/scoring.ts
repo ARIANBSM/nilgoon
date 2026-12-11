@@ -14,6 +14,8 @@ import {
   round,
   mean,
   computeBaseline,
+  baselineSampleCount,
+  MIN_BASELINE_SAMPLES,
   statusFor,
   todayISO,
   addDays,
@@ -278,6 +280,9 @@ export interface RecoveryInputs {
   rhrBaseline: Baseline | null;
   hrvBaseline: Baseline | null;
   prevDayLoadRatio: number | null;
+  /** Prior eligible readings, so the UI can explain the real gap (never a hardcoded 5). */
+  rhrSampleCount?: number;
+  hrvSampleCount?: number;
 }
 
 /**
@@ -290,6 +295,8 @@ export interface RecoveryInputs {
  */
 export function recoveryScore(inp: RecoveryInputs): MetricScore {
   const { entry, sleep, rhrBaseline, hrvBaseline, prevDayLoadRatio } = inp;
+  const rhrSampleCount = inp.rhrSampleCount ?? 0;
+  const hrvSampleCount = inp.hrvSampleCount ?? 0;
   const parts: Weighted[] = [
     { score: sleep.value, weight: 0.3, label: 'Sleep', source: 'Sleep score' },
     { score: invert10(entry.fatigue), weight: 0.2, label: 'Fatigue', source: `${entry.fatigue}/10` },
@@ -308,7 +315,9 @@ export function recoveryScore(inp: RecoveryInputs): MetricScore {
       score: null,
       weight: 0.2,
       label: 'Resting HR',
-      source: entry.rhr ? 'Needs 5+ days of RHR history' : 'Not recorded',
+      source: entry.rhr
+        ? `${entry.rhr} bpm — ${rhrSampleCount}/${MIN_BASELINE_SAMPLES} prior readings, not scored yet`
+        : 'Not recorded',
     });
   }
   if (hrvBaseline && entry.hrv) {
@@ -324,7 +333,9 @@ export function recoveryScore(inp: RecoveryInputs): MetricScore {
       score: null,
       weight: 0.15,
       label: 'HRV',
-      source: entry.hrv ? 'Needs 5+ days of HRV history' : 'Not recorded',
+      source: entry.hrv
+        ? `${entry.hrv} ms — ${hrvSampleCount}/${MIN_BASELINE_SAMPLES} prior readings, not scored yet`
+        : 'Not measured',
     });
   }
 
@@ -482,7 +493,25 @@ export function buildDailyReport(
   const fatigue = fatigueScore(entry, fatigueBase);
   const stress = stressScore(entry, stressBase);
   const wellness = wellnessScore(entry);
-  const recovery = recoveryScore({ entry, profile, sleep, rhrBaseline, hrvBaseline, prevDayLoadRatio });
+  // One shared eligibility rule for both the arithmetic and the explanation.
+  const rhrSampleCount = baselineSampleCount(
+    checks.map((c) => ({ date: c.date, value: c.rhr })),
+    date,
+  );
+  const hrvSampleCount = baselineSampleCount(
+    checks.map((c) => ({ date: c.date, value: c.hrv })),
+    date,
+  );
+  const recovery = recoveryScore({
+    entry,
+    profile,
+    sleep,
+    rhrBaseline,
+    hrvBaseline,
+    prevDayLoadRatio,
+    rhrSampleCount,
+    hrvSampleCount,
+  });
   const readiness = buildReadiness({ sleep, fatigue, stress, wellness, recovery, prevDayLoadRatio });
 
   const readinessBaseline = computeBaseline(
@@ -504,6 +533,8 @@ export function buildDailyReport(
     readiness,
     rhrBaseline,
     hrvBaseline,
+    rhrSampleCount,
+    hrvSampleCount,
     loadRatio: prevDayLoadRatio,
     acuteChronic,
   });
@@ -552,6 +583,8 @@ function explain(a: {
   readiness: MetricScore;
   rhrBaseline: Baseline | null;
   hrvBaseline: Baseline | null;
+  rhrSampleCount?: number | null;
+  hrvSampleCount?: number | null;
   loadRatio: number | null;
   acuteChronic: number | null;
 }): string[] {
@@ -570,7 +603,12 @@ function explain(a: {
       `Resting HR ${entry.rhr} bpm is ${dir} your ${a.rhrBaseline.n}-day baseline (${round(a.rhrBaseline.mean, 0)} bpm, ${z >= 0 ? '+' : ''}${z.toFixed(1)} SD).`,
     );
   } else if (entry.rhr) {
-    out.push(`Resting HR recorded (${entry.rhr} bpm) — ${a.rhrBaseline ? '' : 'build 5 days of history to score it against your baseline'}.`);
+    // Never invent a fixed "5" here: report the samples that actually count
+    // toward this metric's baseline, which excludes today and null readings.
+    const have = a.rhrSampleCount ?? 0;
+    out.push(
+      `Resting HR recorded (${entry.rhr} bpm) — ${have}/${MIN_BASELINE_SAMPLES} prior days with a reading, so it is excluded from today's recovery score until the baseline is ready.`,
+    );
   }
 
   if (a.hrvBaseline && entry.hrv) {

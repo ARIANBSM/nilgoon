@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { NilgoonData, ISODate, MetricScore } from '../lib/types';
 import { buildDailyReport, readinessSeries } from '../lib/scoring';
-import { dateRange, todayISO, relativeDay, round, statusLabel, STATUS_COLOR, STATUS_BANDS, fmtDuration } from '../lib/utils';
+import { dateRange, todayISO, relativeDay, round, statusLabel, STATUS_COLOR, STATUS_BANDS, fmtDuration, baselineSampleCount, MIN_BASELINE_SAMPLES } from '../lib/utils';
 import { Card, CardHead, ScoreTile, Ring, Segmented, Empty, Bar } from '../components/ui';
 import { Chart } from '../components/charts';
 import { IconInfo, IconPlus, IconCheck } from '../components/icons';
@@ -24,7 +24,35 @@ export function Performance({ data, onOpenCheck }: { data: NilgoonData; onOpenCh
     }).reverse();
   }, [data.checks, today]);
 
-  const base = data.checks.length;
+  // Baseline eligibility comes from lib/utils.baselineSampleCount, the same
+  // rule computeBaseline() uses: strictly prior days, inside the window, with a
+  // finite value. Never re-derived here, so banner and engine cannot disagree.
+  const baselineInfo = useMemo(() => {
+    const priorEntries = baselineSampleCount(
+      data.checks.map((c) => ({ date: c.date, value: 1 })),
+      selected,
+    );
+    const rhrSamples = baselineSampleCount(
+      data.checks.map((c) => ({ date: c.date, value: c.rhr })),
+      selected,
+    );
+    const hrvSamples = baselineSampleCount(
+      data.checks.map((c) => ({ date: c.date, value: c.hrv })),
+      selected,
+    );
+    return {
+      priorEntries,
+      rhrSamples,
+      hrvSamples,
+      rhrActive: report.rhrBaseline !== null,
+      hrvActive: report.hrvBaseline !== null,
+      subjectiveActive: report.rhrBaseline !== null || report.hrvBaseline !== null
+        ? true
+        : priorEntries >= MIN_BASELINE_SAMPLES,
+      shortBy: Math.max(0, MIN_BASELINE_SAMPLES - priorEntries),
+    };
+  }, [data.checks, selected, report.rhrBaseline, report.hrvBaseline]);
+
   const readiness = report.readiness;
 
   return (
@@ -56,7 +84,7 @@ export function Performance({ data, onOpenCheck }: { data: NilgoonData; onOpenCh
         </div>
       </div>
 
-      {/* baseline coverage banner */}
+      {/* baseline coverage banner — reports actual per-metric eligibility */}
       <div
         className="card"
         style={{
@@ -65,24 +93,44 @@ export function Performance({ data, onOpenCheck }: { data: NilgoonData; onOpenCh
           alignItems: 'center',
           padding: '14px 18px',
           marginBottom: 16,
-          borderLeft: `3px solid ${base >= 5 ? 'var(--good)' : 'var(--moderate)'}`,
+          borderLeft: `3px solid ${baselineInfo.subjectiveActive ? 'var(--good)' : 'var(--moderate)'}`,
         }}
       >
         <IconInfo size={18} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600 }}>
-            {base >= 5
-              ? `Personal baselines active — ${base} entries recorded`
-              : `Building baselines — ${base} of 5 required entries`}
+            {baselineInfo.priorEntries >= MIN_BASELINE_SAMPLES
+              ? `Personal baselines active — ${baselineInfo.priorEntries} prior entries in the 28-day window`
+              : `Building baselines — ${baselineInfo.priorEntries} of ${MIN_BASELINE_SAMPLES} prior entries (${baselineInfo.shortBy} more needed)`}
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-            {base >= 5
-              ? 'RHR, HRV, fatigue and stress are scored against your own 28-day history rather than fixed thresholds.'
-              : 'Until 5 prior entries exist, heart-rate inputs are excluded and the remaining weights are renormalised.'}
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+            Resting HR:{' '}
+            <strong style={{ color: baselineInfo.rhrActive ? 'var(--good)' : 'var(--moderate)' }}>
+              {baselineInfo.rhrActive
+                ? 'scored vs your baseline'
+                : `${baselineInfo.rhrSamples}/${MIN_BASELINE_SAMPLES} prior readings`}
+            </strong>
+            {'  ·  '}HRV:{' '}
+            <strong style={{ color: baselineInfo.hrvActive ? 'var(--good)' : 'var(--text-muted)' }}>
+              {baselineInfo.hrvActive
+                ? 'scored vs your baseline'
+                : baselineInfo.hrvSamples === 0
+                  ? 'not measured'
+                  : `${baselineInfo.hrvSamples}/${MIN_BASELINE_SAMPLES} prior readings`}
+            </strong>
+          </div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>
+            {baselineInfo.priorEntries >= MIN_BASELINE_SAMPLES
+              ? 'Heart rate and HRV are compared with your own history, never with population cut-offs. A day never counts toward its own baseline.'
+              : `A metric needs ${MIN_BASELINE_SAMPLES} prior days before it is scored; until then it is excluded and the remaining weights are renormalised — never treated as zero.`}
           </div>
         </div>
         <div style={{ width: 120 }}>
-          <Bar value={Math.min(100, (base / 5) * 100)} color={base >= 5 ? 'var(--good)' : 'var(--moderate)'} height={6} />
+          <Bar
+            value={Math.min(100, (baselineInfo.priorEntries / MIN_BASELINE_SAMPLES) * 100)}
+            color={baselineInfo.priorEntries >= MIN_BASELINE_SAMPLES ? 'var(--good)' : 'var(--moderate)'}
+            height={6}
+          />
         </div>
       </div>
 

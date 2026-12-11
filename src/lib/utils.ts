@@ -143,6 +143,21 @@ export function computeBaseline(
   };
 }
 
+/** Baseline sample count for one metric, using the identical rule as computeBaseline. */
+export function baselineSampleCount(
+  points: { date: ISODate; value: number | null }[],
+  refDate: ISODate,
+  windowDays = BASELINE_WINDOW_DAYS,
+): number {
+  return points.filter(
+    (p) =>
+      p.date < refDate &&
+      daysBetween(p.date, refDate) <= windowDays &&
+      p.value !== null &&
+      Number.isFinite(p.value),
+  ).length;
+}
+
 /* ---------------- status ---------------- */
 
 export interface StatusMeta {

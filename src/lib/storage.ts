@@ -40,7 +40,17 @@ export function loadData(): NilgoonData {
 function sanitize(d: Partial<NilgoonData>): NilgoonData {
   const checks = (Array.isArray(d.checks) ? d.checks : [])
     .filter((c) => c && typeof c.date === 'string')
-    .map((c) => ({ ...c, id: c.id || uid() }));
+    .map((c) => ({
+      ...c,
+      id: c.id || uid(),
+      // Duration is derived from the two clock times, never trusted from
+      // storage: a stale value from an older build (or an edited time) would
+      // otherwise silently feed the sleep score a wrong number.
+      sleepDurationMin:
+        typeof c.sleepTime === 'string' && typeof c.wakeTime === 'string'
+          ? sleepDurationMinutes(c.sleepTime, c.wakeTime)
+          : c.sleepDurationMin,
+    }));
   const sessions = (Array.isArray(d.sessions) ? d.sessions : [])
     .filter((s) => s && typeof s.date === 'string')
     .map((s) => ({ ...s, id: s.id || uid() }));
