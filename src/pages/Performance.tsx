@@ -90,7 +90,7 @@ export function Performance({ data, onOpenCheck }: { data: NilgoonData; onOpenCh
         <Card>
           <Empty
             title="No Morning Check for this day"
-            body="Performance scores need at least the subjective ratings. Add an entry to see the breakdown."
+            body="Insufficient data. Performance scores are built from the subjective ratings in a Morning Check — add one to see the breakdown."
             action={
               <button className="btn btn-primary btn-sm" onClick={() => onOpenCheck(selected)}>
                 <IconPlus size={14} /> Add Morning Check

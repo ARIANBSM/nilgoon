@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NilgoonData, MorningCheck, TrainingSession } from './lib/types';
 import { loadData, saveData, clearData, upsertCheck, deleteCheck, upsertSession, deleteSession, EMPTY_DATA, type CheckDraft } from './lib/storage';
 import { todayISO, fmtLong } from './lib/utils';
@@ -51,10 +51,24 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
 
   // initial route from hash so links are shareable
+  const routeFromHash = (): Route | null => {
+    const h = window.location.hash.replace(/^#\/?/, '') as Route;
+    return NAV.some((n) => n.key === h) ? h : null;
+  };
+
   useEffect(() => {
-    const h = window.location.hash.replace('#/', '') as Route;
-    if (NAV.some((n) => n.key === h)) setRoute(h);
+    const initial = routeFromHash();
+    if (initial) setRoute(initial);
+    // keep the app in sync with the address bar: deep links, browser
+    // back/forward and hash edits must all route, not just first load.
+    const onHash = () => {
+      const next = routeFromHash();
+      if (next) setRoute(next);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
 
   useEffect(() => {
     window.location.hash = `/${route}`;
@@ -64,8 +78,13 @@ export default function App() {
     document.documentElement.dataset.theme = data.settings.theme;
   }, [data.settings.theme]);
 
+  const saveError = useRef(false);
   useEffect(() => {
-    saveData(data);
+    const ok = saveData(data);
+    if (!ok && !saveError.current) {
+      saveError.current = true;
+      setToast('Could not save to this browser — storage may be full or blocked');
+    }
   }, [data]);
 
   useEffect(() => {
