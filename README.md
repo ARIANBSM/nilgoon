@@ -1,0 +1,310 @@
+# NILGOON — Swimmer Performance & Monitoring
+
+A local-first athlete-monitoring platform for competitive swimmers. Every morning a swimmer
+answers a short wellness check; NILGOON scores sleep, recovery, fatigue, stress and wellness
+against that swimmer's **own** rolling baseline, and turns them into one readiness number with a
+plain-language explanation.
+
+Live app: **https://arianbsm.github.io/nilgoon/**
+
+No account, no server, no analytics. Data is stored in the browser's `localStorage` and never
+leaves the device unless you export it.
+
+---
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Scoring methodology](#scoring-methodology)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Project structure](#project-structure)
+- [Data model & storage](#data-model--storage)
+- [Privacy](#privacy)
+- [Deployment](#deployment)
+- [Roadmap](#roadmap)
+- [Limitations](#limitations)
+
+---
+
+## What it does
+
+**Morning Check** (floating modal, ~45 seconds)
+Sleep and wake time with automatic duration, 1–5 sleep quality and disturbance, 1–10 fatigue,
+stress, soreness, mood, motivation and general wellness, plus optional resting HR and HRV
+(rMSSD). Inputs are validated (a 30-minute "night" or a 250 bpm resting HR is rejected), any past
+day can be edited, and a score summary appears immediately after saving.
+
+**Performance**
+Six 0–100 scores — Sleep, Fatigue, Recovery, Stress, Wellness and Overall Readiness — each with an
+expandable breakdown showing every component, its weight, its raw source and the formula. Status
+is shown as Good / Normal / Moderate / Needs attention.
+
+**Dashboard**
+Today's readiness ring, latest inputs, and trend charts for readiness, sleep duration, sleep
+quality, resting HR, fatigue/stress and recovery over 7 / 30 / 90 days. Charts draw gaps where no
+entry exists — nothing is interpolated across missing days.
+
+**Training load**
+Session-RPE logging (`duration × RPE`), daily and weekly load charts, 7-day and 28-day rolling
+totals and the acute:chronic ratio with a strain flag.
+
+**History**
+Every entry in a sortable table with per-day readiness, inline edit, per-entry delete and CSV
+export.
+
+**Profile**
+Name, birth year, specialty (Freestyle / Backstroke / Breaststroke / Butterfly / IM), level,
+weekly hours and personal sleep need — the field that drives the sleep target. Also shows the
+computed personal baselines, CSV exports, JSON backup/restore and a "delete all records" action.
+
+**Methodology**
+The complete formula documentation, in the product, on one page.
+
+---
+
+## Scoring methodology
+
+The full in-product version lives on the **Methodology** page. Summary:
+
+### Normalisation (all items → 0–100, higher is better)
+
+| Item type | Mapping |
+|---|---|
+| 10 = worst (fatigue, stress, soreness) | `(10 − r) / 9 × 100` |
+| 10 = best (mood, motivation, wellness) | `(r − 1) / 9 × 100` |
+| 5 = best (sleep quality) | `(r − 1) / 4 × 100` |
+| 5 = worst (sleep disturbance) | `(5 − r) / 4 × 100` |
+
+### Individual scores
+
+```
+Sleep    = 0.45·duration + 0.35·quality + 0.20·continuity
+Fatigue  = (10 − fatigue)/9 × 100  −  min(25, max(0, z)·8)
+Stress   = (10 − stress)/9  × 100  −  min(25, max(0, z)·8)
+Wellness = 0.30·wellness + 0.20·mood + 0.20·motivation
+           + 0.20·inverted soreness + 0.10·inverted fatigue
+Recovery = 0.30·sleep + 0.20·fatigue + 0.15·soreness
+           + 0.20·RHR-vs-baseline + 0.15·HRV-vs-baseline
+           (reduced up to 8 pts after a hard previous day)
+Readiness = 0.30·sleep + 0.30·recovery + 0.15·fatigue
+            + 0.10·stress + 0.15·wellness
+            × clamp(1 − 0.04·(yesterdayLoad/chronicLoad − 1), 0.92, 1)
+```
+
+Sleep duration scores 100 inside **93–115% of the swimmer's personal sleep need**, −20 points per
+hour short of that band and −12 per hour over it.
+
+### Personal baselines — no fixed population thresholds
+
+RHR and HRV are compared only with the athlete's own history:
+
+```
+window   = rolling 28 days, ending the day BEFORE the scored day
+minimum  = 5 prior samples, otherwise the metric is excluded
+RHR      z = (today − mean) / SD   →  82 − 27·z   (SD floored at 2 bpm)
+HRV      z = (today − mean) / SD   →  82 + 24·z above baseline, 82 + 30·z below (SD floored at 1 ms)
+```
+
+An average morning scores 82 (Normal). The SD floor stops a very stable history from turning a
+2 bpm change into an extreme z-score. A junior, a tapering swimmer and an athlete with naturally
+high RHR are all treated fairly because the reference is themselves.
+
+### Missing data is never zero
+
+Each composite checks what share of its intended weight is actually present. Below **60% coverage**
+the score is `null` and renders as **"Insufficient data"**; between 60% and 100% it is computed and
+internally marked *partial*. Confidence propagates bottom-up — a composite is never more confident
+than its weakest input. Charts show gaps, not imputed points.
+
+### Training load
+
+`session load (AU) = duration (min) × session RPE (1–10)` — the Foster session-RPE method.
+Daily, 7-day and 28-day totals; acute:chronic = `(7d/7) ÷ (28d/28)`, flagged above ~1.5 or below
+~0.8 once five training days of history exist.
+
+Published methods this builds on: Hooper & Mackinnon (1995) wellness questionnaire and Hooper
+Index, session-RPE load (Foster et al., 2001), HRV-guided training literature (rMSSD with rolling
+baseline), self-report monitoring reviews (Saw et al., 2016) and the acute:chronic workload ratio
+literature (Gabbett). **Weights are practitioner-style defaults, not individually validated
+coefficients. These are scores — decision aids, not clinical measurements.**
+
+---
+
+## Tech stack
+
+- **React 19 + TypeScript** — typed data model and scoring engine
+- **Vite 8** — dev server and production build (~310 kB JS, ~94 kB gzipped)
+- **Hand-written SVG charts** — no chart library, no canvas; lines break on missing days
+- **localStorage** — `nilgoon.data.v1`, all persistence funnelled through `src/lib/storage.ts`
+- **Plain CSS** with custom properties — light and dark themes, no UI framework
+
+No backend, no database, no runtime dependencies beyond React. The build is fully static.
+
+---
+
+## Getting started
+
+Requires Node.js 20+.
+
+```bash
+git clone https://github.com/ARIANBSM/nilgoon.git
+cd nilgoon
+npm install
+npm run dev          # http://localhost:5173
+```
+
+### Scripts
+
+```bash
+npm run dev          # dev server with HMR
+npm run build        # type-check (tsc -b) + production build into dist/
+npm run preview      # serve the built dist/ locally
+npm run lint         # oxlint
+```
+
+### Running the scoring engine standalone
+
+The scoring library is pure TypeScript with no React or DOM imports, so it can be compiled and
+tested from Node directly:
+
+```bash
+npx tsc --ignoreConfig src/lib/scoring.ts src/lib/utils.ts src/lib/types.ts \
+  --outDir /tmp/ngtest --module commonjs --target es2022 --skipLibCheck
+node -e "const s=require('/tmp/ngtest/scoring.js'); \
+  console.log(s.sleepScore.__name || 'loaded')"
+```
+
+Boundary cases worth asserting after any change to the maths: sleep `22:30→06:30 = 480`,
+`01:00→08:00 = 420`, and a nonsensical same-evening pair (must error, not return 1430); 4 prior
+samples → no baseline, 5 → baseline; RHR at mean / −3 SD / +3 SD → ≈82 / 100 / ≈1; empty database →
+every score `null`.
+
+---
+
+## Project structure
+
+```
+nilgoon/
+├── .github/workflows/deploy.yml    # build + publish to GitHub Pages
+├── public/favicon.svg
+├── index.html
+├── src/
+│   ├── main.tsx                    # entry point
+│   ├── App.tsx                     # shell: nav, routing, state, modal wiring
+│   ├── index.css                   # design system (tokens, components, responsive)
+│   ├── lib/
+│   │   ├── types.ts                # domain types: MorningCheck, TrainingSession, scores
+│   │   ├── utils.ts                # dates, sleep maths, statistics, baselines, status bands
+│   │   ├── scoring.ts              # THE ENGINE — all formulas, explanations, daily report
+│   │   ├── storage.ts              # localStorage load/save/sanitise, CRUD helpers
+│   │   └── export.ts               # CSV + JSON export, download helper
+│   ├── components/
+│   │   ├── ui.tsx                  # Card, ScoreTile, Ring, Bar, StatusPill, Segmented
+│   │   ├── charts.tsx              # measured SVG line/bar/sparkline charts
+│   │   ├── icons.tsx               # inline icon set + logo
+│   │   └── MorningCheckModal.tsx   # the daily check form, validation, saved summary
+│   └── pages/
+│       ├── Dashboard.tsx
+│       ├── Performance.tsx
+│       ├── Training.tsx
+│       ├── History.tsx
+│       ├── Profile.tsx
+│       └── Methodology.tsx
+├── vite.config.ts                  # base: './' → works on project pages and custom domains
+├── tsconfig*.json
+└── package.json
+```
+
+Layering is deliberate: `lib/` has no React, `components/` has no page-specific logic, `pages/`
+compose them. Every score is computed once in `lib/scoring.ts` and rendered as data — no page
+recomputes a formula.
+
+---
+
+## Data model & storage
+
+One morning check per day, keyed by ISO date (`YYYY-MM-DD`):
+
+```ts
+MorningCheck {
+  id, date, sleepTime, wakeTime, sleepDurationMin,   // duration derived from the two times
+  sleepQuality 1-5, sleepDisturbance 1-5,
+  rhr: number | null, hrv: number | null,            // null = not measured, never 0
+  fatigue, stress, soreness, mood, motivation, wellness,  // 1-10
+  notes?, createdAt, updatedAt
+}
+
+TrainingSession { id, date, type, durationMin, rpe 1-10, distanceM | null, notes? }
+Profile         { fullName, birthYear, stroke, level, weeklyHours, sleepNeedHours, club }
+```
+
+The whole store is versioned (`schema: 1`) and sanitised on load — malformed or partially written
+data is repaired rather than crashing the app. Because all reads/writes go through
+`src/lib/storage.ts`, swapping `localStorage` for a REST API later touches one file.
+
+---
+
+## Privacy
+
+- No account, no server, no third-party requests at runtime except the Google Fonts stylesheet.
+- Data lives in `localStorage` under `nilgoon.data.v1` on the swimmer's own device.
+- Per-entry delete, or **Delete all stored records** in Profile.
+- CSV exports (checks, sessions) and a full JSON backup/restore are the only ways data leaves the
+  browser — and they are user-initiated.
+- No API keys, tokens or personal athlete data are committed to this repository. `.gitignore`
+  excludes `.env*`, key material and build output.
+
+---
+
+## Deployment
+
+The repository ships with `.github/workflows/deploy.yml`, which builds on every push to `main` and
+publishes `dist/` to GitHub Pages.
+
+**One-time setup** — Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+
+**Manual deploy** (also valid for Netlify, Vercel, Cloudflare Pages or any static host):
+
+```bash
+npm ci
+npm run build      # → dist/
+```
+
+Upload `dist/`. `vite.config.ts` sets `base: './'`, so the build works from a project subpath
+(`user.github.io/nilgoon/`) or a custom domain without changes. Routing is hash-based
+(`#/performance`), so no server-side rewrite rules are needed; the workflow nevertheless also
+copies `index.html` to `404.html` for direct-link safety.
+
+---
+
+## Roadmap
+
+Architected for, not yet built:
+
+- **Backend & accounts** — replace `storage.ts` internals with an API client; the UI already reads
+  through a store abstraction, so pages do not change.
+- **Coach dashboard** — multiple swimmers, squad-level readiness table and alerts. Athletes are
+  already modelled as a single profile document, which becomes one row in a squad collection.
+- **Wearable import** — HRV/RHR auto-fill from Apple Health / Garmin / Oura exports.
+- **Baseline personalisation** — per-athlete weight fitting once enough history exists.
+- **Competition block tracking** — taper/shape modelling on top of the existing load series.
+
+---
+
+## Limitations
+
+- Weights are documented defaults from monitoring practice, not coefficients validated on this
+  athlete. Treat scores as relative indicators.
+- HRV is only meaningful with consistent measurement conditions (same device, same time, similar
+  posture). It is optional everywhere and excluded when absent.
+- Readiness does not predict performance or injury for an individual.
+- Data is per-browser: clearing site data erases it. Use the JSON backup before clearing.
+- No clinical thresholds are applied. Persistent poor scores warrant a conversation with a coach or
+  doctor, not a change in training made by an app.
+
+---
+
+Built for swimmers. Inspired by the monitoring concepts behind WHOOP, Oura, TrainingPeaks,
+AthleteMonitoring and Firstbeat Sports — with an independent NILGOON identity and no shared
+branding or interface.

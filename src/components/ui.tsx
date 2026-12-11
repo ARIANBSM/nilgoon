@@ -1,0 +1,178 @@
+import type { ReactNode } from 'react';
+import type { StatusKey } from '../lib/types';
+import { STATUS_COLOR, statusFor, statusLabel, round } from '../lib/utils';
+
+export function Card({
+  children,
+  className = '',
+  style,
+}: {
+  children: ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <div className={`card ${className}`} style={style}>
+      {children}
+    </div>
+  );
+}
+
+export function CardHead({
+  title,
+  sub,
+  right,
+}: {
+  title: string;
+  sub?: string;
+  right?: ReactNode;
+}) {
+  return (
+    <div className="card-head">
+      <div>
+        <h2>{title}</h2>
+        {sub && <div className="sub">{sub}</div>}
+      </div>
+      {right && <div className="spacer">{right}</div>}
+    </div>
+  );
+}
+
+export function StatusPill({ score, label }: { score: number | null; label?: string }) {
+  const key: StatusKey = statusFor(score);
+  return <span className={`pill ${key}`}>{label ?? statusLabel(score)}</span>;
+}
+
+export function Bar({
+  value,
+  color,
+  height = 5,
+}: {
+  value: number | null;
+  color?: string;
+  height?: number;
+}) {
+  const pct = value === null ? 0 : Math.max(0, Math.min(100, value));
+  return (
+    <div className="bar" style={{ height }}>
+      <span style={{ width: `${pct}%`, background: color ?? STATUS_COLOR[statusFor(value)] }} />
+    </div>
+  );
+}
+
+/** Circular gauge drawn with SVG stroke-dasharray. */
+export function Ring({
+  value,
+  size = 132,
+  stroke = 10,
+  color,
+  label,
+  sub,
+}: {
+  value: number | null;
+  size?: number;
+  stroke?: number;
+  color?: string;
+  label?: string;
+  sub?: string;
+}) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const pct = value === null ? 0 : Math.max(0, Math.min(100, value));
+  const dash = (pct / 100) * c;
+  return (
+    <div className="hero-ring" style={{ width: size, height: size }}>
+      <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,0.18)" strokeWidth={stroke} fill="none" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke={color ?? '#fff'}
+          strokeWidth={stroke}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${dash} ${c}`}
+          style={{ transition: 'stroke-dasharray 0.9s cubic-bezier(0.22,0.8,0.3,1)' }}
+        />
+      </svg>
+      <div className="hero-ring-label">
+        <div className="hero-ring-value">{value === null ? '—' : round(value, 0)}</div>
+        <div className="hero-ring-unit">{label ?? 'of 100'}</div>
+        {sub && <div style={{ fontSize: 10, opacity: 0.7, marginTop: 3 }}>{sub}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function ScoreTile({
+  label,
+  value,
+  hint,
+  unit,
+}: {
+  label: string;
+  value: number | null;
+  hint?: string;
+  unit?: string;
+}) {
+  const key = statusFor(value);
+  return (
+    <div className="tile">
+      <div className="tile-top">
+        <span className="tile-label">{label}</span>
+        <span className="spacer" style={{ marginLeft: 'auto' }} />
+        <span className={`dot`} style={{ background: STATUS_COLOR[key] }} />
+      </div>
+      {value === null ? (
+        <div className="tile-na">Insufficient data</div>
+      ) : (
+        <div className="tile-value">
+          {round(value, 0)}
+          {unit && <span className="unit">{unit}</span>}
+        </div>
+      )}
+      <Bar value={value} />
+      <div className="tile-foot">{hint ?? statusLabel(value)}</div>
+    </div>
+  );
+}
+
+export function Empty({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      <h3>{title}</h3>
+      {body && <p style={{ marginBottom: 14 }}>{body}</p>}
+      {action}
+    </div>
+  );
+}
+
+export function Segmented<T extends string | number>({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  ariaLabel?: string;
+}) {
+  return (
+    <div className="segmented" role="tablist" aria-label={ariaLabel}>
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          role="tab"
+          aria-selected={o.value === value}
+          className={o.value === value ? 'active' : ''}
+          onClick={() => onChange(o.value)}
+          type="button"
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}

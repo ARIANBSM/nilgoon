@@ -1,0 +1,156 @@
+import type { SVGProps } from 'react';
+
+type P = SVGProps<SVGSVGElement> & { size?: number };
+
+const base = ({ size = 18, ...rest }: P) => ({
+  width: size,
+  height: size,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.8,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  ...rest,
+});
+
+export const IconPulse = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3 12h3.5l2-6 3.5 12 2.5-6H21" />
+  </svg>
+);
+
+export const IconGrid = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="3" y="3" width="7.5" height="7.5" rx="1.8" />
+    <rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8" />
+    <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8" />
+    <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8" />
+  </svg>
+);
+
+export const IconGauge = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 18a8 8 0 1 1 16 0" />
+    <path d="M12 14l4-4" />
+    <circle cx="12" cy="18" r="1.4" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const IconMoon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+  </svg>
+);
+
+export const IconDumbbell = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6.5 6.5v11M3.5 9v5M17.5 6.5v11M20.5 9v5M6.5 12h11" />
+  </svg>
+);
+
+export const IconList = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
+  </svg>
+);
+
+export const IconUser = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="8" r="3.6" />
+    <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+  </svg>
+);
+
+export const IconBook = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+    <path d="M4 20.5V5.5" />
+  </svg>
+);
+
+export const IconPlus = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+export const IconClose = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+export const IconCheck = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M20 6L9 17l-5-5" />
+  </svg>
+);
+
+export const IconSun = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </svg>
+);
+
+export const IconChart = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3 3v18h18" />
+    <path d="M7 14l3-4 3 3 4-6" />
+  </svg>
+);
+
+export const IconDownload = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 3v12M7 11l5 5 5-5M4 20h16" />
+  </svg>
+);
+
+export const IconTrash = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+  </svg>
+);
+
+export const IconEdit = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M15.5 4.5l4 4L8 20H4v-4z" />
+  </svg>
+);
+
+export const IconArrowRight = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 12h15M13 6l6 6-6 6" />
+  </svg>
+);
+
+export const IconInfo = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 7.7h.01" />
+  </svg>
+);
+
+export const IconHeart = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 20s-7-4.6-7-9.4A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 7 3c0 4.8-7 9.4-7 9.4z" />
+  </svg>
+);
+
+export const IconWave = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2 9c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2" />
+    <path d="M2 15c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2" />
+  </svg>
+);
+
+export const Logo = ({ size = 20 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <path d="M15 44c4-4 5-10 5-16s-1-12-5-12" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" opacity="0.3" />
+    <path d="M23 46c5 0 8-9 8-18s-3-16-8-16" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M32 48c6 0 10-10 10-20s-4-16-10-16" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M41 50c6-1 9-11 9-21s-3-16-9-17" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" opacity="0.5" />
+    <circle cx="48" cy="19" r="3" fill="#fff" />
+  </svg>
+);

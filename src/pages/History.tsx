@@ -1,0 +1,207 @@
+import { useMemo, useState } from 'react';
+import type { NilgoonData, MorningCheck, ISODate } from '../lib/types';
+import { buildDailyReport } from '../lib/scoring';
+import { dateRange, todayISO, relativeDay, fmtDuration, fmtShort, round, statusLabel, STATUS_COLOR, fmtWeekday } from '../lib/utils';
+import { Card, CardHead, Empty, StatusPill, Segmented } from '../components/ui';
+import { IconEdit, IconTrash, IconPlus, IconDownload } from '../components/icons';
+import { checksCsv, download, stamp } from '../lib/export';
+
+export function History({
+  data,
+  onEdit,
+  onDelete,
+  onOpenCheck,
+}: {
+  data: NilgoonData;
+  onEdit: (c: MorningCheck) => void;
+  onDelete: (id: string) => void;
+  onOpenCheck: (date?: ISODate) => void;
+}) {
+  const [range, setRange] = useState<7 | 30 | 90 | 365>(30);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+
+  const rows = useMemo(() => {
+    const dates = new Set(dateRange(todayISO(), range));
+    return data.checks
+      .filter((c) => dates.has(c.date))
+      .map((c) => ({ check: c, report: buildDailyReport(c.date, data.checks, data.sessions, data.profile) }))
+      .sort((a, b) => (a.check.date < b.check.date ? 1 : -1));
+  }, [data, range]);
+
+  const avg = (fn: (r: ReturnType<typeof buildDailyReport>) => number | null) => {
+    const vals = rows.map((r) => fn(r.report)).filter((v): v is number => v !== null);
+    return vals.length ? round(vals.reduce((a, b) => a + b, 0) / vals.length, 0) : null;
+  };
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>History</h1>
+          <p>Every saved Morning Check, with the readiness score the engine produced for that day. Edit any entry — all scores recompute.</p>
+        </div>
+        <div className="page-head-actions">
+          <Segmented
+            ariaLabel="Range"
+            value={range}
+            onChange={setRange}
+            options={[
+              { value: 7, label: '7d' },
+              { value: 30, label: '30d' },
+              { value: 90, label: '90d' },
+              { value: 365, label: '1y' },
+            ]}
+          />
+          <button
+            className="btn btn-ghost"
+            onClick={() => download(`nilgoon-checks-${stamp()}.csv`, checksCsv(data.checks), 'text/csv')}
+          >
+            <IconDownload size={15} /> CSV
+          </button>
+          <button className="btn btn-primary" onClick={() => onOpenCheck()}>
+            <IconPlus size={15} /> New check
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-4" style={{ marginBottom: 16 }}>
+        <Mini label="Entries in range" value={String(rows.length)} />
+        <Mini label="Average readiness" value={avg((r) => r.readiness.value)?.toString() ?? '—'} />
+        <Mini
+          label="Average sleep"
+          value={
+            rows.length
+              ? `${round(rows.reduce((a, r) => a + (r.check.sleepDurationMin ?? 0), 0) / rows.length / 60, 1)} h`
+              : '—'
+          }
+        />
+        <Mini
+          label="Best day"
+          value={
+            rows.length
+              ? relativeDay(
+                  [...rows].sort((a, b) => (b.report.readiness.value ?? -1) - (a.report.readiness.value ?? -1))[0].check.date,
+                )
+              : '—'
+          }
+        />
+      </div>
+
+      <Card>
+        <CardHead title="Daily entries" sub={`${rows.length} records`} />
+        {rows.length === 0 ? (
+          <Empty
+            title="No entries in this range"
+            body="Morning checks you save will appear here, newest first."
+            action={
+              <button className="btn btn-primary btn-sm" onClick={() => onOpenCheck()}>
+                <IconPlus size={14} /> Start a check
+              </button>
+            }
+          />
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Sleep</th>
+                  <th>Quality</th>
+                  <th>RHR</th>
+                  <th>HRV</th>
+                  <th>Fatigue</th>
+                  <th>Stress</th>
+                  <th>Readiness</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ check, report }) => (
+                  <tr key={check.id}>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{fmtShort(check.date)}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{fmtWeekday(check.date)}</div>
+                    </td>
+                    <td>{fmtDuration(check.sleepDurationMin)}</td>
+                    <td>{check.sleepQuality}/5</td>
+                    <td>{check.rhr ?? '—'}</td>
+                    <td>{check.hrv ?? '—'}</td>
+                    <td>{check.fatigue}/10</td>
+                    <td>{check.stress}/10</td>
+                    <td style={{ fontWeight: 700, color: STATUS_COLOR[report.status] }}>
+                      {report.readiness.value ?? '—'}
+                    </td>
+                    <td>
+                      <StatusPill score={report.readiness.value} />
+                    </td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <button className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => onEdit(check)} aria-label="Edit entry">
+                        <IconEdit size={14} />
+                      </button>{' '}
+                      {confirmId === check.id ? (
+                        <button
+                          className="btn btn-danger btn-sm"
+                          onClick={() => {
+                            onDelete(check.id);
+                            setConfirmId(null);
+                          }}
+                        >
+                          Confirm
+                        </button>
+                      ) : (
+                        <button
+                          className="icon-btn"
+                          style={{ width: 28, height: 28 }}
+                          onClick={() => setConfirmId(check.id)}
+                          aria-label="Delete entry"
+                        >
+                          <IconTrash size={14} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Card style={{ marginTop: 16 }}>
+        <CardHead title="Day-by-day notes" sub="Optional remarks you added with each check" />
+        {rows.filter((r) => r.check.notes).length === 0 ? (
+          <div className="hint">No notes recorded in this range.</div>
+        ) : (
+          <div className="list">
+            {rows
+              .filter((r) => r.check.notes)
+              .map((r) => (
+                <div key={r.check.id} className="list-row" style={{ alignItems: 'flex-start' }}>
+                  <div className="row-date">
+                    <div className="d1">{relativeDay(r.check.date)}</div>
+                    <div className="d2">{fmtShort(r.check.date)}</div>
+                  </div>
+                  <div style={{ fontSize: 13, color: 'var(--text-soft)', flex: 1 }}>{r.check.notes}</div>
+                  <StatusPill score={r.report.readiness.value} label={statusLabel(r.report.readiness.value)} />
+                </div>
+              ))}
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}
+
+function Mini({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="tile">
+      <div className="tile-top">
+        <span className="tile-label">{label}</span>
+      </div>
+      <div className="tile-value" style={{ fontSize: 22 }}>
+        {value}
+      </div>
+    </div>
+  );
+}
