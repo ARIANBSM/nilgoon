@@ -45,3 +45,6 @@ test-results
 tmp
 scratch
 *.bak
+
+# deploy scratch (gh-pages worktree)
+.ghp
