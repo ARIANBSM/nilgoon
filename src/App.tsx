@@ -20,8 +20,8 @@ import {
   IconPlus,
   IconSun,
   IconMoon,
-  Logo,
 } from './components/icons';
+import teamMark from './assets/nilgoon-mark.png';
 
 export type Route = 'dashboard' | 'performance' | 'training' | 'history' | 'profile' | 'methodology';
 
@@ -142,7 +142,7 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand only-desktop">
           <div className="brand-mark">
-            <Logo size={20} />
+            <img src={teamMark} alt="NILGOON team logo" />
           </div>
           <div>
             <div className="brand-name">NILGOON</div>
@@ -189,7 +189,7 @@ export default function App() {
         <header className="topbar">
           <div className="mobile-brand">
             <div className="brand-mark">
-              <Logo size={17} />
+              <img src={teamMark} alt="NILGOON team logo" />
             </div>
           </div>
           <div>

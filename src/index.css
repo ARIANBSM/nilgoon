@@ -196,14 +196,22 @@ label {
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: linear-gradient(145deg, var(--blue-500), var(--blue-800));
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: #070707;
   display: grid;
   place-items: center;
-  box-shadow: 0 4px 12px rgba(47, 125, 246, 0.32);
+  box-shadow: 0 4px 12px rgba(11, 150, 176, 0.28);
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-name {
@@ -936,7 +944,7 @@ input[type='range']::-moz-range-thumb {
 
   .topbar { top: 0; padding: 0 14px; height: 58px; gap: 10px; }
   .mobile-brand { display: block; }
-  .mobile-brand .brand-mark { width: 30px; height: 30px; border-radius: 9px; }
+  .mobile-brand .brand-mark { width: 34px; height: 34px; border-radius: 9px; }
   .page { padding: 18px 16px calc(100px + env(safe-area-inset-bottom)); }
   .mobile-only { display: inline-flex; }
   .hero { grid-template-columns: 1fr; gap: 18px; padding: 22px; }
