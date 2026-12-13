@@ -3,45 +3,25 @@ import type { NilgoonData, MorningCheck, TrainingSession } from './lib/types';
 import { loadData, saveData, clearData, upsertCheck, deleteCheck, upsertSession, deleteSession, EMPTY_DATA, type CheckDraft } from './lib/storage';
 import { todayISO, fmtLong } from './lib/utils';
 import { buildDailyReport } from './lib/scoring';
+import { routeFromHash, TITLES } from './lib/nav';
+import type { Route } from './lib/nav';
+import { useViewport } from './lib/viewport';
 import { MorningCheckModal } from './components/MorningCheckModal';
+import { MobileShell } from './components/MobileShell';
+import { TabletShell } from './components/TabletShell';
 import { Dashboard } from './pages/Dashboard';
 import { Performance } from './pages/Performance';
 import { Training } from './pages/Training';
 import { History } from './pages/History';
 import { ProfilePage } from './pages/Profile';
 import { Methodology } from './pages/Methodology';
+import { NAV } from './lib/nav';
 import {
-  IconGrid,
-  IconGauge,
-  IconDumbbell,
-  IconList,
-  IconUser,
-  IconBook,
   IconPlus,
   IconSun,
   IconMoon,
 } from './components/icons';
 import teamMark from './assets/nilgoon-mark.png';
-
-export type Route = 'dashboard' | 'performance' | 'training' | 'history' | 'profile' | 'methodology';
-
-const NAV: { key: Route; label: string; short: string; icon: (p: { size?: number }) => React.ReactElement }[] = [
-  { key: 'dashboard', label: 'Dashboard', short: 'Home', icon: IconGrid },
-  { key: 'performance', label: 'Performance', short: 'Scores', icon: IconGauge },
-  { key: 'training', label: 'Training', short: 'Load', icon: IconDumbbell },
-  { key: 'history', label: 'History', short: 'Log', icon: IconList },
-  { key: 'profile', label: 'Profile', short: 'Profile', icon: IconUser },
-  { key: 'methodology', label: 'Methodology', short: 'Methods', icon: IconBook },
-];
-
-const TITLES: Record<Route, string> = {
-  dashboard: 'Dashboard',
-  performance: 'Performance',
-  training: 'Training load',
-  history: 'History',
-  profile: 'Swimmer profile',
-  methodology: 'Methodology',
-};
 
 export default function App() {
   const [data, setData] = useState<NilgoonData>(() => loadData());
@@ -49,20 +29,16 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalDate, setModalDate] = useState(todayISO());
   const [toast, setToast] = useState<string | null>(null);
+  const viewport = useViewport();
 
   // initial route from hash so links are shareable
-  const routeFromHash = (): Route | null => {
-    const h = window.location.hash.replace(/^#\/?/, '') as Route;
-    return NAV.some((n) => n.key === h) ? h : null;
-  };
-
   useEffect(() => {
-    const initial = routeFromHash();
+    const initial = routeFromHash(window.location.hash);
     if (initial) setRoute(initial);
     // keep the app in sync with the address bar: deep links, browser
     // back/forward and hash edits must all route, not just first load.
     const onHash = () => {
-      const next = routeFromHash();
+      const next = routeFromHash(window.location.hash);
       if (next) setRoute(next);
     };
     window.addEventListener('hashchange', onHash);
@@ -137,111 +113,141 @@ export default function App() {
     setRoute('dashboard');
   };
 
-  return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand only-desktop">
-          <div className="brand-mark">
-            <img src={teamMark} alt="NILGOON team logo" />
-          </div>
-          <div>
-            <div className="brand-name">NILGOON</div>
-            <div className="brand-sub">Swimmer monitoring</div>
-          </div>
-        </div>
+  /* ---- the page tree is shared by all three shells: identical props,
+     identical business logic, only the surrounding chrome differs. ---- */
+  const pages = (
+    <>
+      {route === 'dashboard' && (
+        <Dashboard
+          data={data}
+          report={todayReport}
+          onOpenCheck={openCheck}
+          onNavigate={setRoute}
+        />
+      )}
+      {route === 'performance' && (
+        <Performance data={data} onOpenCheck={openCheck} />
+      )}
+      {route === 'training' && (
+        <Training data={data} onSave={handleSaveSession} onDelete={handleDeleteSession} />
+      )}
+      {route === 'history' && (
+        <History
+          data={data}
+          onEdit={(c) => openCheck(c.date, c)}
+          onDelete={handleDeleteCheck}
+          onOpenCheck={openCheck}
+        />
+      )}
+      {route === 'profile' && (
+        <ProfilePage
+          data={data}
+          onChange={(profile) => setData((d) => ({ ...d, profile }))}
+          onEraseAll={eraseAll}
+          onToast={setToast}
+          onReplaceData={(next) => setData(next)}
+        />
+      )}
+      {route === 'methodology' && <Methodology />}
+    </>
+  );
 
-        <nav className="nav">
-          {NAV.map((n) => {
-            const Icon = n.icon;
-            return (
-              <button
-                key={n.key}
-                className={`nav-item ${route === n.key ? 'active' : ''}`}
-                onClick={() => setRoute(n.key)}
-                aria-current={route === n.key ? 'page' : undefined}
-              >
-                <Icon size={18} />
-                <span className="nav-text">{n.label}</span>
-                <span className="nav-text-short">{n.short}</span>
-                {n.key === 'dashboard' && !hasToday && <span className="nav-badge" aria-label="Morning check pending" />}
-              </button>
-            );
-          })}
-        </nav>
+  const dateLabel = fmtLong(today);
+  const shellProps = {
+    route,
+    onNavigate: setRoute,
+    onOpenCheck: () => openCheck(),
+    hasToday,
+    theme: data.settings.theme,
+    onToggleTheme: toggleTheme,
+    dateLabel,
+  };
 
-        <div className="sidebar-footer only-desktop">
-          <div className="mini-stat">
-            <span>Entries</span>
-            <strong>{data.checks.length}</strong>
-          </div>
-          <div className="mini-stat">
-            <span>Sessions</span>
-            <strong>{data.sessions.length}</strong>
-          </div>
-          <div className="mini-stat">
-            <span>Storage</span>
-            <strong>Local only</strong>
-          </div>
-        </div>
-      </aside>
-
-      <main className="main">
-        <header className="topbar">
-          <div className="mobile-brand">
+  const chrome =
+    viewport === 'mobile' ? (
+      <MobileShell {...shellProps}>{pages}</MobileShell>
+    ) : viewport === 'tablet' ? (
+      <TabletShell {...shellProps}>{pages}</TabletShell>
+    ) : (
+      <div className="app">
+        <aside className="sidebar">
+          <div className="brand only-desktop">
             <div className="brand-mark">
               <img src={teamMark} alt="NILGOON team logo" />
             </div>
+            <div>
+              <div className="brand-name">NILGOON</div>
+              <div className="brand-sub">Swimmer monitoring</div>
+            </div>
           </div>
-          <div>
-            <div className="topbar-title">{TITLES[route]}</div>
-            <div className="topbar-date">{fmtLong(today)}</div>
-          </div>
-          <div className="topbar-actions">
-            <button className="icon-btn" onClick={toggleTheme} aria-label="Toggle colour theme" title="Toggle theme">
-              {data.settings.theme === 'light' ? <IconMoon size={16} /> : <IconSun size={16} />}
-            </button>
-            <button className="btn btn-primary btn-sm" onClick={() => openCheck()}>
-              <IconPlus size={15} />
-              {hasToday ? 'Edit check' : 'Morning Check'}
-            </button>
-          </div>
-        </header>
 
-        <div className="page" key={route}>
-          {route === 'dashboard' && (
-            <Dashboard
-              data={data}
-              report={todayReport}
-              onOpenCheck={openCheck}
-              onNavigate={setRoute}
-            />
-          )}
-          {route === 'performance' && (
-            <Performance data={data} onOpenCheck={openCheck} />
-          )}
-          {route === 'training' && (
-            <Training data={data} onSave={handleSaveSession} onDelete={handleDeleteSession} />
-          )}
-          {route === 'history' && (
-            <History
-              data={data}
-              onEdit={(c) => openCheck(c.date, c)}
-              onDelete={handleDeleteCheck}
-              onOpenCheck={openCheck}
-            />
-          )}
-          {route === 'profile' && (
-            <ProfilePage
-              data={data}
-              onChange={(profile) => setData((d) => ({ ...d, profile }))}
-              onEraseAll={eraseAll}
-              onToast={setToast}
-              onReplaceData={(next) => setData(next)}
-            />
-          )}
-          {route === 'methodology' && <Methodology />}
-        </div>
-      </main>
+          <nav className="nav">
+            {NAV.map((n) => {
+              const Icon = n.icon;
+              return (
+                <button
+                  key={n.key}
+                  className={`nav-item ${route === n.key ? 'active' : ''}`}
+                  onClick={() => setRoute(n.key)}
+                  aria-current={route === n.key ? 'page' : undefined}
+                >
+                  <Icon size={18} />
+                  <span className="nav-text">{n.label}</span>
+                  <span className="nav-text-short">{n.short}</span>
+                  {n.key === 'dashboard' && !hasToday && <span className="nav-badge" aria-label="Morning check pending" />}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="sidebar-footer only-desktop">
+            <div className="mini-stat">
+              <span>Entries</span>
+              <strong>{data.checks.length}</strong>
+            </div>
+            <div className="mini-stat">
+              <span>Sessions</span>
+              <strong>{data.sessions.length}</strong>
+            </div>
+            <div className="mini-stat">
+              <span>Storage</span>
+              <strong>Local only</strong>
+            </div>
+          </div>
+        </aside>
+
+        <main className="main">
+          <header className="topbar">
+            <div className="mobile-brand">
+              <div className="brand-mark">
+                <img src={teamMark} alt="NILGOON team logo" />
+              </div>
+            </div>
+            <div>
+              <div className="topbar-title">{TITLES[route]}</div>
+              <div className="topbar-date">{dateLabel}</div>
+            </div>
+            <div className="topbar-actions">
+              <button className="icon-btn" onClick={toggleTheme} aria-label="Toggle colour theme" title="Toggle theme">
+                {data.settings.theme === 'light' ? <IconMoon size={16} /> : <IconSun size={16} />}
+              </button>
+              <button className="btn btn-primary btn-sm" onClick={() => openCheck()}>
+                <IconPlus size={15} />
+                {hasToday ? 'Edit check' : 'Morning Check'}
+              </button>
+            </div>
+          </header>
+
+          <div className="page" key={route}>
+            {pages}
+          </div>
+        </main>
+      </div>
+    );
+
+  return (
+    <>
+      {chrome}
 
       <MorningCheckModal
         open={modalOpen}
@@ -258,6 +264,6 @@ export default function App() {
           <div className="toast">{toast}</div>
         </div>
       )}
-    </div>
+    </>
   );
 }

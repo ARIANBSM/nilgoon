@@ -15,7 +15,7 @@ import {
 import { Card, CardHead, ScoreTile, Ring, Segmented, Empty, Bar, StatusPill } from '../components/ui';
 import { Chart, BarChart, Sparkline } from '../components/charts';
 import { IconPlus, IconArrowRight, IconMoon, IconPulse } from '../components/icons';
-import type { Route } from '../App';
+import type { Route } from '../lib/nav';
 
 export function Dashboard({
   data,

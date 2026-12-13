@@ -1,0 +1,71 @@
+import type { ReactNode } from 'react';
+import type { Route } from '../lib/nav';
+import { NAV, TITLES } from '../lib/nav';
+import { IconPlus, IconSun, IconMoon } from './icons';
+import teamMark from '../assets/nilgoon-mark.png';
+
+/** Tablet shell: icon rail on the left, roomier content column on the right. */
+export function TabletShell({
+  route,
+  onNavigate,
+  onOpenCheck,
+  hasToday,
+  theme,
+  onToggleTheme,
+  children,
+  dateLabel,
+}: {
+  route: Route;
+  onNavigate: (r: Route) => void;
+  onOpenCheck: () => void;
+  hasToday: boolean;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  children: ReactNode;
+  dateLabel: string;
+}) {
+  return (
+    <div className="app-shell-tablet">
+      <aside className="t-rail">
+        <div className="t-rail-mark">
+          <img src={teamMark} alt="NILGOON" />
+        </div>
+        {NAV.map((n) => {
+          const Icon = n.icon;
+          const active = route === n.key;
+          return (
+            <button
+              key={n.key}
+              className={`t-rail-item ${active ? 'active' : ''}`}
+              onClick={() => onNavigate(n.key)}
+              aria-current={active ? 'page' : undefined}
+            >
+              <Icon size={20} />
+              <span>{n.compact}</span>
+              {n.key === 'dashboard' && !hasToday && <span className="t-rail-dot" aria-label="Check-in pending" />}
+            </button>
+          );
+        })}
+      </aside>
+
+      <div className="t-main">
+        <header className="t-appbar">
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="topbar-title">{TITLES[route]}</div>
+            <div className="topbar-date">{dateLabel}</div>
+          </div>
+          <button className="icon-btn" onClick={onToggleTheme} aria-label="Toggle colour theme">
+            {theme === 'light' ? <IconMoon size={16} /> : <IconSun size={16} />}
+          </button>
+          <button className="btn btn-primary btn-sm" onClick={onOpenCheck}>
+            <IconPlus size={15} />
+            {hasToday ? 'Edit check' : 'Morning Check'}
+          </button>
+        </header>
+        <div className="t-body" key={route}>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
