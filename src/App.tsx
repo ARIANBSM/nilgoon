@@ -123,6 +123,7 @@ export default function App() {
           report={todayReport}
           onOpenCheck={openCheck}
           onNavigate={setRoute}
+          onSaveSession={handleSaveSession}
         />
       )}
       {route === 'performance' && (

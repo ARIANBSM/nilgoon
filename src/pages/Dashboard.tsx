@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { NilgoonData, DailyReport, ISODate } from '../lib/types';
+import type { NilgoonData, DailyReport, ISODate, TrainingSession } from '../lib/types';
 import { readinessSeries, buildDailyReport } from '../lib/scoring';
 import {
   dateRange,
@@ -12,9 +12,10 @@ import {
   fmtShort,
   fmtClock,
 } from '../lib/utils';
-import { Card, CardHead, ScoreTile, Ring, Segmented, Empty, Bar, StatusPill } from '../components/ui';
-import { Chart, BarChart, Sparkline } from '../components/charts';
-import { IconPlus, IconArrowRight, IconMoon, IconPulse } from '../components/icons';
+import { Card, CardHead, Ring, Segmented, Empty, StatusPill } from '../components/ui';
+import { Chart } from '../components/charts';
+import { IconPlus, IconArrowRight, IconMoon, IconPulse, IconCheck } from '../components/icons';
+import { TrainingReportModal } from '../components/TrainingReportModal';
 import type { Route } from '../lib/nav';
 
 export function Dashboard({
@@ -22,33 +23,40 @@ export function Dashboard({
   report,
   onOpenCheck,
   onNavigate,
+  onSaveSession,
 }: {
   data: NilgoonData;
   report: DailyReport;
   onOpenCheck: (date?: ISODate) => void;
   onNavigate: (r: Route) => void;
+  onSaveSession: (draft: Omit<TrainingSession, 'id' | 'createdAt'>, id?: string) => void;
 }) {
   const [range, setRange] = useState<7 | 30 | 90>(7);
+  const [trainingOpen, setTrainingOpen] = useState(false);
   const today = todayISO();
   const dates = useMemo(() => dateRange(today, range), [today, range]);
   const series = useMemo(() => readinessSeries(data.checks, data.sessions, data.profile, dates), [data, dates]);
 
-  const last7 = useMemo(() => {
-    const d = dateRange(today, 7);
-    return readinessSeries(data.checks, data.sessions, data.profile, d);
-  }, [data, today]);
-
-  const avgReadiness = useMemo(() => {
-    const vals = last7.map((p) => p.value).filter((v): v is number => v !== null);
-    return vals.length ? round(vals.reduce((a, b) => a + b, 0) / vals.length, 0) : null;
-  }, [last7]);
-
-  const avgSleep = useMemo(() => {
-    const vals = last7.map((p) => p.sleepHours).filter((v): v is number => v !== null);
-    return vals.length ? round(vals.reduce((a, b) => a + b, 0) / vals.length, 1) : null;
-  }, [last7]);
-
   const entry = report.entry;
+  const noData = data.checks.length === 0;
+
+  const scoreOf = (key: string) => report.scores.find((s) => s.key === key)?.value ?? null;
+  const recoveryValue = scoreOf('recovery');
+
+  /* Load-risk proxy: acute:chronic strain + how the swimmer feels today.
+     Clearly framed as training guidance, never a medical diagnosis. */
+  const loadRisk = useMemo(() => {
+    if (!entry && report.acuteChronic === null) return null;
+    const ac = report.acuteChronic;
+    const acPart = ac === null ? 0 : clamp(((ac - 0.9) / 0.8) * 100, 0, 100);
+    const fat = entry ? ((entry.fatigue - 1) / 9) * 100 : 0;
+    const sore = entry ? ((entry.soreness - 1) / 9) * 100 : 0;
+    const readPart = report.readiness.value === null ? 0 : 100 - report.readiness.value;
+    return Math.round(clamp(0.4 * acPart + 0.25 * fat + 0.2 * sore + 0.15 * readPart, 0, 100));
+  }, [entry, report.acuteChronic, report.readiness.value]);
+
+  const sessionsToday = data.sessions.filter((s) => s.date === today);
+  const hasSessionToday = sessionsToday.length > 0;
 
   const prevDays = useMemo(() => {
     const out: DailyReport[] = [];
@@ -59,7 +67,28 @@ export function Dashboard({
   }, [data, today]);
 
   const recent = report.entry ? [report, ...prevDays].slice(0, 6) : prevDays.slice(0, 6);
-  const noData = data.checks.length === 0;
+
+  const trends = [
+    { key: 'readiness', title: 'Readiness', value: report.readiness.value, points: series.map((s) => ({ date: s.date, value: s.value })), color: 'var(--cyan-400)' },
+    { key: 'sleep', title: 'Sleep', value: scoreOf('sleep'), points: series.map((s) => ({ date: s.date, value: s.sleep })), color: 'var(--violet-400)' },
+    { key: 'fatigue', title: 'Fatigue', value: scoreOf('fatigue'), points: series.map((s) => ({ date: s.date, value: s.fatigue })), color: 'var(--amber-400)' },
+    { key: 'recovery', title: 'Recovery', value: recoveryValue, points: series.map((s) => ({ date: s.date, value: s.recovery })), color: 'var(--emerald-400)' },
+  ];
+
+  const insights = useMemo(() => {
+    if (noData) return ['Complete your first Morning Check to unlock readiness, sleep and recovery insights.'];
+    const out: string[] = [];
+    const last = report.headlines[report.headlines.length - 1];
+    if (last) out.push(last);
+    if (report.readinessDelta !== null && Math.abs(report.readinessDelta) >= 5)
+      out.push(`Readiness is ${report.readinessDelta > 0 ? 'up' : 'down'} ${Math.abs(report.readinessDelta)} points versus your own baseline.`);
+    if (entry?.sleepDurationMin && entry.sleepDurationMin < data.profile.sleepNeedHours * 60 - 30)
+      out.push(`Sleep was ${fmtDuration(entry.sleepDurationMin)} — about ${Math.round((data.profile.sleepNeedHours * 60 - entry.sleepDurationMin))} min short of your ${data.profile.sleepNeedHours} h target.`);
+    if (report.acuteChronic !== null && report.acuteChronic > 1.4)
+      out.push('Training load is rising fast (acute:chronic > 1.4) — keep an eye on recovery today.');
+    if (!hasSessionToday) out.push('No session logged for today yet — add a Training Report after practice.');
+    return out.slice(0, 4);
+  }, [noData, report, entry, data.profile.sleepNeedHours, hasSessionToday]);
 
   return (
     <>
@@ -84,6 +113,34 @@ export function Dashboard({
             <IconPlus size={15} /> {report.entry ? 'Edit today' : 'Morning Check'}
           </button>
         </div>
+      </div>
+
+      {/* ---- three headline scores, like an athlete app home ---- */}
+      <div className="score-strip">
+        <ScoreCard
+          label="Readiness"
+          value={report.readiness.value}
+          status={statusLabel(report.readiness.value)}
+          tone={toneFor(report.readiness.value)}
+          hint="Composite of sleep, recovery, fatigue, stress and wellness."
+        />
+        <ScoreCard
+          label="Recovery"
+          value={recoveryValue}
+          status={statusLabel(recoveryValue)}
+          tone={toneFor(recoveryValue)}
+          hint="Sleep, soreness, fatigue and baseline-relative heart rate."
+        />
+        <ScoreCard
+          label="Load risk"
+          value={loadRisk}
+          status={loadRisk === null ? '—' : riskLabel(loadRisk)}
+          tone={riskTone(loadRisk)}
+          hint="Training-load ratio plus today’s fatigue and soreness. Guidance only — not a medical diagnosis."
+        />
+      </div>
+      <div className="score-footnote">
+        Load risk combines acute:chronic training load, fatigue and soreness — it is guidance, not a medical diagnosis.
       </div>
 
       <div className="hero" style={{ marginBottom: 16 }}>
@@ -130,87 +187,99 @@ export function Dashboard({
         </div>
       </div>
 
-      <div className="grid grid-5" style={{ marginBottom: 16 }}>
-        {report.scores.map((s) => (
-          <ScoreTile
-            key={s.key}
-            label={s.label}
-            value={s.value}
-            hint={
-              s.value === null
-                ? 'Insufficient data'
-                : s.key === 'fatigue'
-                  ? `${entry?.fatigue ?? '—'}/10 perceived`
-                  : s.key === 'stress'
-                    ? `${entry?.stress ?? '—'}/10 perceived`
-                    : s.key === 'recovery'
-                      ? report.loadRatio && report.loadRatio > 1.3
-                        ? 'Residual load'
-                        : statusLabel(s.value)
-                      : statusLabel(s.value)
-            }
-          />
+      {/* ---- quick actions ---- */}
+      <div className="quick-grid">
+        <Card className="quick-card">
+          <div className="quick-top">
+            <span className={`quick-badge ${entry ? 'ok' : 'warn'}`}>
+              {entry ? (
+                <>
+                  <IconCheck size={13} /> Completed today
+                </>
+              ) : (
+                'Pending today'
+              )}
+            </span>
+          </div>
+          <h3>Morning Check-In</h3>
+          <p>{entry ? 'Today’s check-in is saved and feeding every score.' : 'Takes about 45 seconds. Sleep, mood, fatigue and heart rate.'}</p>
+          <button className="btn btn-ghost btn-sm" onClick={() => onOpenCheck()}>
+            {entry ? 'Edit check-in' : 'Start check-in'}
+          </button>
+        </Card>
+
+        <Card className="quick-card">
+          <div className="quick-top">
+            <span className={`quick-badge ${hasSessionToday ? 'ok' : 'warn'}`}>
+              {hasSessionToday ? (
+                <>
+                  <IconCheck size={13} /> Logged today
+                </>
+              ) : (
+                'Pending today'
+              )}
+            </span>
+          </div>
+          <h3>Training Report</h3>
+          <p>
+            {hasSessionToday
+              ? `${sessionsToday.length} session${sessionsToday.length > 1 ? 's' : ''} logged today — ${sessionsToday.reduce((a, s) => a + s.durationMin, 0)} min.`
+              : 'Log today’s workout: type, duration, RPE and distance.'}
+          </p>
+          <button className="btn btn-primary btn-sm" onClick={() => setTrainingOpen(true)}>
+            <IconPlus size={14} /> {hasSessionToday ? 'Log another' : 'Start report'}
+          </button>
+        </Card>
+      </div>
+
+      {/* ---- performance trends ---- */}
+      <div className="section-row">
+        <div>
+          <h2>📈 Performance Trends</h2>
+          <div className="section-sub">Every score is baseline-aware and recalculated as you log.</div>
+        </div>
+        <Segmented
+          ariaLabel="Trend range"
+          value={range}
+          onChange={setRange}
+          options={[
+            { value: 7, label: '7D' },
+            { value: 30, label: '30D' },
+            { value: 90, label: '90D' },
+          ]}
+        />
+      </div>
+
+      <div className="trend-stack">
+        {trends.map((t) => (
+          <TrendCard key={t.key} title={t.title} value={t.value} points={t.points} color={t.color} days={range} />
         ))}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '26px 0 14px', flexWrap: 'wrap' }}>
-        <h2 style={{ fontSize: 16 }}>Trends</h2>
-        <div style={{ marginLeft: 'auto' }}>
-          <Segmented
-            ariaLabel="Time range"
-            value={range}
-            onChange={setRange}
-            options={[
-              { value: 7, label: '7 days' },
-              { value: 30, label: '30 days' },
-              { value: 90, label: '90 days' },
-            ]}
-          />
+      {!noData && (
+        <div className="intel-card">
+          <div className="intel-eyebrow">NILGOON INTELLIGENCE</div>
+          <h3>Your daily briefing</h3>
+          <ul className="insight-list">
+            {insights.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+          <div className="intel-foot">Computed on this device from your check-ins and sessions — nothing is uploaded.</div>
         </div>
-      </div>
+      )}
 
-      <div className="grid grid-dash" style={{ marginBottom: 16 }}>
+      <div className="grid grid-dash" style={{ marginTop: 16 }}>
         <Card>
           <CardHead
-            title="Readiness trend"
-            sub={`${range}-day readiness`}
+            title="Today at a glance"
+            sub="Latest morning inputs"
             right={
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 10, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 700 }}>
-                  7-day avg
-                </div>
-                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 16, lineHeight: 1.15 }}>
-                  {avgReadiness ?? '—'}
-                </div>
-              </div>
+              report.rhrBaseline ? (
+                <span className="muted-chip">RHR baseline {round(report.rhrBaseline.mean, 0)}</span>
+              ) : undefined
             }
           />
-          <Chart
-            series={[
-              {
-                name: 'Readiness',
-                color: 'var(--blue-500)',
-                area: true,
-                points: series.map((s) => ({ date: s.date, value: s.value })),
-              },
-            ]}
-            yMin={0}
-            yMax={100}
-            yTicks={[0, 25, 50, 75, 100]}
-            band={{ from: 65, to: 100 }}
-          />
-          <div className="legend" style={{ marginTop: 10 }}>
-            <span>
-              <span className="dot" style={{ background: 'var(--good)', opacity: 0.35 }} /> Ready zone (≥65)
-            </span>
-            <span>
-              {countEntries(series)} of {range} days recorded
-            </span>
-          </div>
-        </Card>
-
-        <Card>
-          <CardHead title="Today at a glance" sub="Latest morning inputs" />
           {entry ? (
             <>
               <div className="kv">
@@ -225,25 +294,11 @@ export function Dashboard({
               </div>
               <div className="kv">
                 <span className="k">Resting HR</span>
-                <span className="v">
-                  {entry.rhr ? `${entry.rhr} bpm` : '—'}
-                  {report.rhrBaseline && entry.rhr && (
-                    <span style={{ color: 'var(--text-muted)', fontWeight: 500, marginLeft: 6 }}>
-                      baseline {round(report.rhrBaseline.mean, 0)}
-                    </span>
-                  )}
-                </span>
+                <span className="v">{entry.rhr ? `${entry.rhr} bpm` : '—'}</span>
               </div>
               <div className="kv">
                 <span className="k">HRV (rMSSD)</span>
-                <span className="v">
-                  {entry.hrv ? `${entry.hrv} ms` : 'Not provided'}
-                  {report.hrvBaseline && entry.hrv && (
-                    <span style={{ color: 'var(--text-muted)', fontWeight: 500, marginLeft: 6 }}>
-                      baseline {round(report.hrvBaseline.mean, 0)}
-                    </span>
-                  )}
-                </span>
+                <span className="v">{entry.hrv ? `${entry.hrv} ms` : 'Not provided'}</span>
               </div>
               <div className="kv">
                 <span className="k">Training load today</span>
@@ -252,9 +307,6 @@ export function Dashboard({
               <div className="kv">
                 <span className="k">7-day load</span>
                 <span className="v">{report.trainingLoad7d} AU</span>
-              </div>
-              <div className="explain" style={{ marginTop: 14 }}>
-                <span>{report.headlines[0]}</span>
               </div>
             </>
           ) : (
@@ -269,89 +321,7 @@ export function Dashboard({
             />
           )}
         </Card>
-      </div>
 
-      <div className="grid grid-2" style={{ marginBottom: 16 }}>
-        <Card>
-          <CardHead
-            title="Sleep duration"
-            sub={avgSleep ? `7-day average ${avgSleep} h` : 'Hours per night'}
-            right={<Sparkline values={series.map((s) => s.sleepHours)} />}
-          />
-          <BarChart
-            points={series.map((s) => ({ date: s.date, value: s.sleepHours }))}
-            unit=" h"
-            color="var(--blue-400)"
-            yMaxOverride={12}
-          />
-        </Card>
-
-        <Card>
-          <CardHead title="Sleep quality" sub="Self-rated 1–5" right={<Sparkline values={series.map((s) => s.sleepQuality)} />} />
-          <Chart
-            series={[
-              {
-                name: 'Quality',
-                color: 'var(--blue-400)',
-                area: true,
-                points: series.map((s) => ({ date: s.date, value: s.sleepQuality })),
-              },
-            ]}
-            yMin={1}
-            yMax={5}
-            yTicks={[1, 2, 3, 4, 5]}
-          />
-        </Card>
-      </div>
-
-      <div className="grid grid-2" style={{ marginBottom: 16 }}>
-        <Card>
-          <CardHead
-            title="Resting heart rate"
-            sub={
-              report.rhrBaseline
-                ? `Personal baseline ${round(report.rhrBaseline.mean, 0)} bpm (±${round(report.rhrBaseline.sd, 1)})`
-                : 'Baseline builds after 5 entries'
-            }
-            right={<Sparkline values={series.map((s) => s.rhr)} color="var(--attention)" />}
-          />
-          <Chart
-            series={[
-              { name: 'RHR', color: 'var(--attention)', points: series.map((s) => ({ date: s.date, value: s.rhr })) },
-            ]}
-            unit=" bpm"
-            baseline={report.rhrBaseline?.mean ?? null}
-          />
-        </Card>
-
-        <Card>
-          <CardHead
-            title="Fatigue & stress"
-            sub="0–100, higher is better"
-            right={
-              <div className="legend">
-                <span>
-                  <span className="dot" style={{ background: 'var(--moderate)' }} /> Fatigue
-                </span>
-                <span>
-                  <span className="dot" style={{ background: 'var(--blue-300)' }} /> Stress
-                </span>
-              </div>
-            }
-          />
-          <Chart
-            series={[
-              { name: 'Fatigue', color: 'var(--moderate)', points: series.map((s) => ({ date: s.date, value: s.fatigue })) },
-              { name: 'Stress', color: 'var(--blue-300)', points: series.map((s) => ({ date: s.date, value: s.stress })) },
-            ]}
-            yMin={0}
-            yMax={100}
-            yTicks={[0, 25, 50, 75, 100]}
-          />
-        </Card>
-      </div>
-
-      <div className="grid grid-dash">
         <Card>
           <CardHead
             title="Daily performance history"
@@ -399,45 +369,115 @@ export function Dashboard({
             </div>
           )}
         </Card>
-
-        <Card>
-          <CardHead
-            title="Recovery trend"
-            sub={`${range}-day recovery score`}
-            right={
-              <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 16 }}>
-                {report.scores.find((s) => s.key === 'recovery')?.value ?? '—'}
-                <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}> today</span>
-              </span>
-            }
-          />
-          <Chart
-            series={[
-              {
-                name: 'Recovery',
-                color: 'var(--good)',
-                area: true,
-                points: series.map((s) => ({ date: s.date, value: s.recovery })),
-              },
-            ]}
-            yMin={0}
-            yMax={100}
-            yTicks={[0, 25, 50, 75, 100]}
-          />
-          <div className="explain" style={{ marginTop: 14 }}>
-            <span>
-              Recovery blends sleep, fatigue, soreness and baseline-relative RHR/HRV. A hard previous training day reduces
-              it automatically.
-            </span>
-          </div>
-        </Card>
       </div>
+
+      <TrainingReportModal
+        open={trainingOpen}
+        onClose={() => setTrainingOpen(false)}
+        onSave={(draft, id) => {
+          onSaveSession(draft, id);
+          setTrainingOpen(false);
+        }}
+      />
     </>
   );
 }
 
-function countEntries(series: { value: number | null }[]) {
-  return series.filter((s) => s.value !== null).length;
+function ScoreCard({
+  label,
+  value,
+  status,
+  tone,
+  hint,
+}: {
+  label: string;
+  value: number | null;
+  status: string;
+  tone: string;
+  hint: string;
+}) {
+  return (
+    <div className="score-card" title={hint}>
+      <div className="score-card-top">
+        <span>{label}</span>
+        <span className="info-dot" aria-hidden="true">
+          i
+        </span>
+      </div>
+      <div className="score-value" style={{ color: tone }}>
+        {value ?? '—'}
+      </div>
+      <div className="score-status" style={{ color: tone }}>
+        {status}
+      </div>
+      <div className="score-hint">{hint}</div>
+    </div>
+  );
+}
+
+function TrendCard({
+  title,
+  value,
+  points,
+  color,
+  days,
+}: {
+  title: string;
+  value: number | null;
+  points: { date: ISODate; value: number | null }[];
+  color: string;
+  days: number;
+}) {
+  return (
+    <article className="trend-card">
+      <header className="trend-head">
+        <div>
+          <div className="trend-title">{title}</div>
+          <div className="trend-value-row">
+            <span className="trend-value" style={{ color: value === null ? 'var(--text-muted)' : 'var(--text)' }}>
+              {value === null ? '—' : round(value, 0)}
+            </span>
+            <span className="trend-status" style={{ color }}>
+              {statusLabel(value)}
+            </span>
+          </div>
+        </div>
+        <span className="trend-range">{days}-day score</span>
+      </header>
+      <Chart
+        series={[{ name: title, color, area: true, points }]}
+        height={148}
+      />
+    </article>
+  );
+}
+
+function clamp(v: number, lo: number, hi: number) {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+function toneFor(v: number | null) {
+  if (v === null) return 'var(--text-muted)';
+  if (v >= 80) return 'var(--good)';
+  if (v >= 65) return 'var(--cyan-400)';
+  if (v >= 45) return 'var(--moderate)';
+  return 'var(--attention)';
+}
+
+function riskLabel(v: number) {
+  if (v < 20) return 'Very low';
+  if (v < 35) return 'Low';
+  if (v < 55) return 'Moderate';
+  if (v < 75) return 'Elevated';
+  return 'High';
+}
+
+function riskTone(v: number | null) {
+  if (v === null) return 'var(--text-muted)';
+  if (v < 20) return 'var(--good)';
+  if (v < 35) return 'var(--cyan-400)';
+  if (v < 55) return 'var(--moderate)';
+  return 'var(--attention)';
 }
 
 function greeting() {
@@ -453,5 +493,3 @@ function verdict(v: number) {
   if (v >= 45) return 'Train, but reduce intensity';
   return 'Recovery should come first today';
 }
-
-export { Bar };

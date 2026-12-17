@@ -13,7 +13,7 @@ export const DEFAULT_PROFILE: Profile = {
   club: '',
 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'light', unitDistance: 'm' };
+export const DEFAULT_SETTINGS: Settings = { theme: 'dark', unitDistance: 'm', uiRev: 2 };
 
 export const EMPTY_DATA: NilgoonData = {
   schema: 1,
@@ -54,10 +54,17 @@ function sanitize(d: Partial<NilgoonData>): NilgoonData {
   const sessions = (Array.isArray(d.sessions) ? d.sessions : [])
     .filter((s) => s && typeof s.date === 'string')
     .map((s) => ({ ...s, id: s.id || uid() }));
+  const mergedSettings: Settings = { ...DEFAULT_SETTINGS, ...(d.settings ?? {}) };
+  // One-time migration: the v2 look is dark-first. Existing users adopt it
+  // once, then any later manual toggle back to light is respected.
+  if ((d.settings?.uiRev as number | undefined) !== 2) {
+    mergedSettings.theme = 'dark';
+    mergedSettings.uiRev = 2;
+  }
   return {
     schema: 1,
     profile: { ...DEFAULT_PROFILE, ...(d.profile ?? {}) },
-    settings: { ...DEFAULT_SETTINGS, ...(d.settings ?? {}) },
+    settings: mergedSettings,
     checks: checks.sort((a, b) => (a.date < b.date ? 1 : -1)),
     sessions: sessions.sort((a, b) => (a.date < b.date ? 1 : -1)),
   };

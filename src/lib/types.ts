@@ -48,6 +48,8 @@ export interface Profile {
 export interface Settings {
   theme: 'light' | 'dark';
   unitDistance: 'm' | 'yd';
+  /** Bumped when the default look changes so existing users get the new theme once. */
+  uiRev?: number;
 }
 
 export interface NilgoonData {

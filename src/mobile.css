@@ -929,3 +929,49 @@
   .m-body .hero { padding: 18px; }
   .m-body .hero-ring-value { font-size: 40px; }
 }
+
+/* =========================================================================
+   v2 athlete-app layer on the phone shell
+   ========================================================================= */
+@media (max-width: 767px) {
+  .m-body .score-strip { gap: 8px; }
+  .m-body .score-card { padding: 11px 10px 10px; border-radius: 15px; }
+  .m-body .score-card-top { font-size: 11px; }
+  .m-body .score-value { font-size: 30px; margin-top: 6px; }
+  .m-body .score-status { font-size: 11px; }
+  .m-body .info-dot { width: 17px; height: 17px; font-size: 10px; }
+  .m-body .score-footnote { font-size: 11px; margin-bottom: 14px; }
+
+  .m-body .quick-grid { grid-template-columns: 1fr; gap: 10px; }
+  .m-body .quick-card p { margin-bottom: 10px; }
+
+  .m-body .section-row { margin: 18px 0 10px; }
+  .m-body .trend-card { padding: 14px 12px 8px; border-radius: 16px; }
+  .m-body .trend-value { font-size: 28px; }
+  .m-body .trend-stack { gap: 10px; }
+  .m-body .intel-card { padding: 16px; border-radius: 18px; }
+
+  /* full-height Training Report sheet */
+  .tr-modal { min-height: 100svh; border-radius: 0; }
+  .tr-head { padding: 14px 16px 10px; }
+  .tr-head .icon-btn { width: 44px; height: 44px; }
+  .tr-progress { padding: 0 16px 10px; }
+  .tr-body { padding: 4px 16px 8px; flex: 1; overflow-y: auto; }
+  .tr-label { font-size: 12.5px; }
+  .tr-type { min-height: 94px; padding: 13px; }
+  .tr-type-icon { font-size: 26px; }
+  .tr-foot {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-radius: 0;
+  }
+  .tr-foot .btn { flex: 1; min-width: 0; }
+  .rpe-grid { gap: 7px; }
+  .rpe-pill { height: 46px; font-size: 15px; }
+}
+
+@media (max-width: 360px) {
+  .m-body .score-card { padding: 10px 8px; }
+  .m-body .score-value { font-size: 26px; }
+  .m-body .score-card-top span:first-child { font-size: 10.5px; }
+  .tr-type-grid { gap: 8px; }
+}
