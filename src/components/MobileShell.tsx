@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Route } from '../lib/nav';
 import { MOBILE_TITLES, NAV } from '../lib/nav';
-import { IconPlus, IconSun, IconMoon } from './icons';
+import { IconPlus, IconSun, IconMoon, IconSearch } from './icons';
 import teamMark from '../assets/nilgoon-mark.png';
 
 /** Phone application shell: sticky app bar + scrolling body + fixed tab bar. */
@@ -12,6 +12,7 @@ export function MobileShell({
   hasToday,
   theme,
   onToggleTheme,
+  onOpenSearch,
   children,
   dateLabel,
 }: {
@@ -21,6 +22,7 @@ export function MobileShell({
   hasToday: boolean;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  onOpenSearch: () => void;
   children: ReactNode;
   dateLabel: string;
 }) {
@@ -37,6 +39,9 @@ export function MobileShell({
           </div>
         </div>
         <div className="m-appbar-actions">
+          <button className="m-iconbtn" onClick={onOpenSearch} aria-label="Search NILGOON">
+            <IconSearch size={17} />
+          </button>
           <button className="m-iconbtn" onClick={onToggleTheme} aria-label="Toggle colour theme">
             {theme === 'light' ? <IconMoon size={17} /> : <IconSun size={17} />}
           </button>

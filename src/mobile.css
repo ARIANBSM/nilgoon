@@ -975,3 +975,24 @@
   .m-body .score-card-top span:first-child { font-size: 10.5px; }
   .tr-type-grid { gap: 8px; }
 }
+
+/* ---- v3: command palette as a full-height search sheet on phones ---- */
+@media (max-width: 767px) {
+  .cmdk-overlay { padding: 0; align-items: stretch; }
+  .cmdk {
+    max-width: none;
+    max-height: none;
+    height: 100svh;
+    border-radius: 0;
+    border: none;
+  }
+  .cmdk-input-row { padding: calc(12px + env(safe-area-inset-top)) 14px 12px; }
+  .cmdk-input-row input { font-size: 16px; }
+  .cmdk-esc { font-size: 0; gap: 0; padding: 7px 8px; }
+  .cmdk-results { padding: 6px 8px 12px; }
+  .cmdk-item { padding: 11px 10px; }
+  .cmdk-label { font-size: 14px; }
+  .cmdk-hint { font-size: 12px; }
+  .cmdk-foot { display: none; }
+  .cmdk-group-title { padding-top: 12px; }
+}

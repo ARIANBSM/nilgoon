@@ -13,7 +13,7 @@ export const DEFAULT_PROFILE: Profile = {
   club: '',
 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'dark', unitDistance: 'm', uiRev: 2 };
+export const DEFAULT_SETTINGS: Settings = { theme: 'dark', unitDistance: 'm', uiRev: 2, motion: 'system' };
 
 export const EMPTY_DATA: NilgoonData = {
   schema: 1,

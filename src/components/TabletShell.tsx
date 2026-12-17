@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Route } from '../lib/nav';
 import { NAV, TITLES } from '../lib/nav';
-import { IconPlus, IconSun, IconMoon } from './icons';
+import { IconPlus, IconSun, IconMoon, IconSearch } from './icons';
 import teamMark from '../assets/nilgoon-mark.png';
 
 /** Tablet shell: icon rail on the left, roomier content column on the right. */
@@ -12,6 +12,7 @@ export function TabletShell({
   hasToday,
   theme,
   onToggleTheme,
+  onOpenSearch,
   children,
   dateLabel,
 }: {
@@ -21,6 +22,7 @@ export function TabletShell({
   hasToday: boolean;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  onOpenSearch: () => void;
   children: ReactNode;
   dateLabel: string;
 }) {
@@ -54,6 +56,9 @@ export function TabletShell({
             <div className="topbar-title">{TITLES[route]}</div>
             <div className="topbar-date">{dateLabel}</div>
           </div>
+          <button className="icon-btn" onClick={onOpenSearch} aria-label="Search NILGOON">
+            <IconSearch size={16} />
+          </button>
           <button className="icon-btn" onClick={onToggleTheme} aria-label="Toggle colour theme">
             {theme === 'light' ? <IconMoon size={16} /> : <IconSun size={16} />}
           </button>

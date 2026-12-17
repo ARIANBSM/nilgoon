@@ -1,10 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b1220" />
+    <meta name="theme-color" content="#070d19" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
       content="NILGOON — daily morning check, readiness scoring and training-load monitoring for competitive swimmers."
@@ -16,15 +19,79 @@
     />
     <meta property="og:type" content="website" />
     <title>NILGOON — Swimmer Monitoring</title>
+    <script>
+      /* Paint the correct theme before React loads — no flash of wrong colours. */
+      (function () {
+        try {
+          var raw = localStorage.getItem('nilgoon.data.v1');
+          var t = 'dark';
+          if (raw) {
+            var d = JSON.parse(raw);
+            var st = (d && d.settings) || {};
+            if (st.uiRev === 2 && st.theme) t = st.theme;
+            if (st.motion === 'reduced') document.documentElement.dataset.motion = 'reduced';
+          }
+          document.documentElement.dataset.theme = t;
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', t === 'dark' ? '#070d19' : '#f7f9fc');
+        } catch (e) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <style>
+      /* Premium boot splash, painted instantly before any JS bundle arrives. */
+      html, body { margin: 0; background: #070d19; }
+      html[data-theme='light'], html[data-theme='light'] body { background: #f7f9fc; }
+      #boot {
+        position: fixed; inset: 0; z-index: 9999;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+        background: radial-gradient(90% 60% at 50% 38%, #0e2a4a 0%, #070d19 62%);
+        color: #eef4ff; font-family: 'Manrope', 'Inter', system-ui, sans-serif;
+        transition: opacity .45s ease, visibility .45s ease;
+      }
+      html[data-theme='light'] #boot { background: radial-gradient(90% 60% at 50% 38%, #e6f0ff 0%, #f7f9fc 64%); color: #16223a; }
+      #boot.boot-out { opacity: 0; visibility: hidden; }
+      .boot-mark {
+        width: 68px; height: 68px; border-radius: 20px; background: #05080f;
+        display: grid; place-items: center; box-shadow: 0 16px 40px rgba(14, 165, 233, .28);
+        animation: boot-float 2.4s ease-in-out infinite;
+      }
+      .boot-mark svg { width: 46px; height: 46px; }
+      .boot-name { font-size: 21px; font-weight: 800; letter-spacing: .22em; padding-left: .22em; margin-top: 4px; }
+      .boot-sub { font-size: 9.5px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; opacity: .55; }
+      .boot-bar { width: 132px; height: 3px; border-radius: 999px; overflow: hidden; background: rgba(148, 180, 220, .18); margin-top: 10px; }
+      .boot-bar i { display: block; height: 100%; width: 42%; border-radius: 999px;
+        background: linear-gradient(90deg, #2f7df6, #38bdf8);
+        animation: boot-slide 1.15s cubic-bezier(.45,.05,.25,1) infinite; }
+      @keyframes boot-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(360%); } }
+      @keyframes boot-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-mark, .boot-bar i { animation: none; }
+        .boot-bar i { width: 100%; }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot" role="status" aria-label="Loading NILGOON">
+      <div class="boot-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none">
+          <path d="M10 33c4.5-1.6 7-5.2 8.4-10.6C20.2 16.2 23.4 12 28 12c3.2 0 5.2 2.2 5.2 5.4 0 4.4-3.2 8.6-8.2 11.2" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M11 36c5.5 0 8.5-2.2 11-3.8 2.4 1.6 5.5 3.8 11 3.8" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity=".9"/>
+        </svg>
+      </div>
+      <div class="boot-name">NILGOON</div>
+      <div class="boot-sub">Swimmer Monitoring</div>
+      <div class="boot-bar"><i></i></div>
+    </div>
     <div id="root"></div>
+    <noscript>NILGOON needs JavaScript enabled. Your data stays in this browser.</noscript>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

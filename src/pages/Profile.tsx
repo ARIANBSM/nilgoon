@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
-import type { NilgoonData, Profile, Stroke, Level } from '../lib/types';
+import type { NilgoonData, Profile, Stroke, Level, Settings } from '../lib/types';
 import { round, computeBaseline, todayISO, mean } from '../lib/utils';
 import { Card, CardHead, Empty, Bar } from '../components/ui';
-import { IconDownload, IconTrash, IconInfo, IconBook } from '../components/icons';
+import { IconDownload, IconTrash, IconInfo, IconBook, IconSun, IconMoon } from '../components/icons';
 import { checksCsv, sessionsCsv, fullBackupJson, download, stamp } from '../lib/export';
-import { loadData } from '../lib/storage';
+import { loadData, fillLastDays } from '../lib/storage';
 
 const STROKES: Stroke[] = ['Freestyle', 'Backstroke', 'Breaststroke', 'Butterfly', 'Individual Medley'];
 const LEVELS: Level[] = ['Club', 'Regional', 'National', 'International', 'Elite'];
@@ -16,6 +16,7 @@ export function ProfilePage({
   onToast,
   onReplaceData,
   onNavigate,
+  onSettingsChange,
 }: {
   data: NilgoonData;
   onChange: (p: Profile) => void;
@@ -23,6 +24,7 @@ export function ProfilePage({
   onToast: (t: string) => void;
   onReplaceData: (next: NilgoonData) => void;
   onNavigate?: (route: 'methodology') => void;
+  onSettingsChange?: (patch: Partial<Settings>) => void;
 }) {
   const [confirmErase, setConfirmErase] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -302,6 +304,61 @@ export function ProfilePage({
               <IconTrash size={15} /> Delete all stored records
             </button>
           )}
+        </Card>
+
+        <Card className="appearance-card">
+          <CardHead title="Appearance & data" sub="Theme, motion and sample data" />
+          <div className="pref-row">
+            <div>
+              <strong>Theme</strong>
+              <div className="hint">Dark is the default look; your choice is saved on this device.</div>
+            </div>
+            <div className="pref-choice">
+              <button
+                className={`btn btn-sm ${data.settings.theme === 'dark' ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => onSettingsChange?.({ theme: 'dark' })}
+                aria-pressed={data.settings.theme === 'dark'}
+              >
+                <IconMoon size={14} /> Dark
+              </button>
+              <button
+                className={`btn btn-sm ${data.settings.theme === 'light' ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => onSettingsChange?.({ theme: 'light' })}
+                aria-pressed={data.settings.theme === 'light'}
+              >
+                <IconSun size={14} /> Light
+              </button>
+            </div>
+          </div>
+          <div className="pref-row">
+            <div>
+              <strong>Reduce motion</strong>
+              <div className="hint">Turns off decorative page and card animations.</div>
+            </div>
+            <button
+              className={`btn btn-sm ${data.settings.motion === 'reduced' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => onSettingsChange?.({ motion: data.settings.motion === 'reduced' ? 'system' : 'reduced' })}
+              aria-pressed={data.settings.motion === 'reduced'}
+            >
+              {data.settings.motion === 'reduced' ? 'On' : 'Off'}
+            </button>
+          </div>
+          <div className="pref-row">
+            <div>
+              <strong>Demo week</strong>
+              <div className="hint">Fills missing days from the last 14 days with sample check-ins so you can explore the charts.</div>
+            </div>
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                if (!window.confirm('Add 14 days of sample check-ins to your local data?')) return;
+                onReplaceData(fillLastDays(data, 14));
+                onToast('Sample check-ins added');
+              }}
+            >
+              Add 14 days
+            </button>
+          </div>
         </Card>
 
         <Card className="only-mobile">

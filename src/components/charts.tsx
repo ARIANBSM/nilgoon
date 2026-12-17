@@ -50,6 +50,8 @@ interface ChartProps {
   decimals?: number;
   /** Optional status text shown in the active tooltip, e.g. Good / Moderate. */
   statusForValue?: (value: number | null) => string | undefined;
+  /** Optional aria label override (defaults to "<name> trend chart"). */
+  ariaLabel?: string;
 }
 
 export function Chart({
@@ -63,6 +65,7 @@ export function Chart({
   baseline = null,
   decimals = 0,
   statusForValue,
+  ariaLabel,
 }: ChartProps) {
   const { ref, width } = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
@@ -119,7 +122,7 @@ export function Chart({
         height={H}
         style={{ display: 'block', overflow: 'visible', touchAction: 'pan-y' }}
         role="img"
-        aria-label={`${base.name} trend chart`}
+        aria-label={ariaLabel ?? `${base.name} trend chart`}
         onMouseLeave={() => setHover(null)}
         onPointerDown={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();

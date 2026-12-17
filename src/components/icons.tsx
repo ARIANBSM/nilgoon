@@ -145,6 +145,27 @@ export const IconWave = (p: P) => (
   </svg>
 );
 
+export const IconSearch = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="11" cy="11" r="6.4" />
+    <path d="M16 16l4.6 4.6" />
+  </svg>
+);
+
+export const IconSparkle = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 3l1.7 4.9L18.5 9.7l-4.8 1.8L12 16.4l-1.7-4.9L5.5 9.7l4.8-1.8L12 3Z" />
+    <path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" />
+  </svg>
+);
+
+export const IconArrowUp = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 19V5" />
+    <path d="M6 11l6-6 6 6" />
+  </svg>
+);
+
 export const Logo = ({ size = 20 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
     <path d="M15 44c4-4 5-10 5-16s-1-12-5-12" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" opacity="0.3" />

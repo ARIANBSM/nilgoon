@@ -1,0 +1,19 @@
+{
+  "name": "NILGOON — Swimmer Performance & Monitoring",
+  "short_name": "NILGOON",
+  "description": "Daily morning check, readiness scoring and training-load monitoring for competitive swimmers. Your data stays on your device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#070d19",
+  "theme_color": "#070d19",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -50,6 +50,8 @@ export interface Settings {
   unitDistance: 'm' | 'yd';
   /** Bumped when the default look changes so existing users get the new theme once. */
   uiRev?: number;
+  /** Motion preference; 'reduced' disables decorative animation/transitions. */
+  motion?: 'system' | 'reduced';
 }
 
 export interface NilgoonData {

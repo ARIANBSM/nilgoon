@@ -446,6 +446,7 @@ function TrendCard({
         series={[{ name: title, color, area: true, points }]}
         height={158}
         statusForValue={(v) => statusLabel(v)}
+        ariaLabel={`${title} trend, last ${points.length} days`}
       />
     </article>
   );
