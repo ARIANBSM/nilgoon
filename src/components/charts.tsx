@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ISODate } from '../lib/types';
-import { fmtShort, fmtWeekday, round } from '../lib/utils';
+import { fmtShort, round } from '../lib/utils';
 
 /* ---------------------------------------------------------------------------
    Charts are drawn in real pixel coordinates measured from the container.
@@ -36,7 +36,7 @@ function useWidth<T extends HTMLElement>() {
   return { ref, width };
 }
 
-const PAD = { top: 16, right: 12, bottom: 24, left: 36 };
+const PAD = { top: 18, right: 12, bottom: 26, left: 32 };
 
 interface ChartProps {
   series: Series[];
@@ -48,6 +48,8 @@ interface ChartProps {
   band?: { from: number; to: number; color?: string; label?: string };
   baseline?: number | null;
   decimals?: number;
+  /** Optional status text shown in the active tooltip, e.g. Good / Moderate. */
+  statusForValue?: (value: number | null) => string | undefined;
 }
 
 export function Chart({
@@ -60,6 +62,7 @@ export function Chart({
   band,
   baseline = null,
   decimals = 0,
+  statusForValue,
 }: ChartProps) {
   const { ref, width } = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
@@ -85,33 +88,57 @@ export function Chart({
 
   const lo = yMin ?? Math.min(...allValues, band ? band.from : Infinity);
   const hi = yMax ?? Math.max(...allValues, band ? band.to : -Infinity);
-  const autoPad = yMin !== undefined && yMax !== undefined ? 0 : (hi - lo || 1) * 0.18;
-  const min = yMin ?? lo - autoPad;
-  const max = yMax ?? hi + autoPad;
+
+  let ticks: number[];
+  let min: number;
+  let max: number;
+  if (yTicks && yTicks.length) {
+    ticks = yTicks;
+    min = yMin ?? Math.min(...ticks);
+    max = yMax ?? Math.max(...ticks);
+  } else {
+    const scale = niceScale(lo, hi, 5);
+    ticks = scale.ticks;
+    min = yMin ?? scale.min;
+    max = yMax ?? scale.max;
+  }
   const span = max - min || 1;
 
   const x = (i: number) => PAD.left + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
   const y = (v: number) => PAD.top + ih - ((v - min) / span) * ih;
-  const ticks = yTicks ?? niceTicks(min, max, 4);
-  const labelEvery = Math.max(1, Math.ceil(n / Math.max(3, Math.floor(iw / 78))));
+  const labelEvery = n <= 7 ? 1 : Math.max(1, Math.ceil(n / Math.max(4, Math.floor(iw / 64))));
 
   const hoverPt = hover !== null && hover < n ? base.points[hover] : null;
+  const hoverValue = hoverPt?.value ?? null;
+  const hoverStatus = hoverPt && statusForValue ? statusForValue(hoverValue) : undefined;
 
   return (
     <div ref={ref} style={{ position: 'relative', width: '100%' }}>
       <svg
         width={W}
         height={H}
-        style={{ display: 'block', overflow: 'visible' }}
+        style={{ display: 'block', overflow: 'visible', touchAction: 'pan-y' }}
         role="img"
         aria-label={`${base.name} trend chart`}
         onMouseLeave={() => setHover(null)}
+        onPointerDown={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const idx = Math.round(((e.clientX - rect.left - PAD.left) / iw) * (n - 1));
+          setHover(Math.max(0, Math.min(n - 1, idx)));
+        }}
+        onPointerMove={(e) => {
+          if (e.pointerType !== 'mouse') return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const idx = Math.round(((e.clientX - rect.left - PAD.left) / iw) * (n - 1));
+          setHover(Math.max(0, Math.min(n - 1, idx)));
+        }}
       >
         <defs>
           {series.map((s, si) => (
             <linearGradient key={s.name} id={`grad-${si}-${s.name.replace(/\W/g, '')}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity="0.22" />
-              <stop offset="100%" stopColor={s.color} stopOpacity="0.01" />
+              <stop offset="0%" stopColor={s.color} stopOpacity="0.34" />
+              <stop offset="55%" stopColor={s.color} stopOpacity="0.12" />
+              <stop offset="100%" stopColor={s.color} stopOpacity="0" />
             </linearGradient>
           ))}
         </defs>
@@ -154,54 +181,86 @@ export function Chart({
         )}
 
         {series.map((s, si) => {
-          let d = '';
-          let started = false;
+          const segments: { i: number; v: number }[][] = [];
+          let cur: { i: number; v: number }[] = [];
           s.points.forEach((p, i) => {
             if (p.value === null) {
-              started = false;
+              if (cur.length) {
+                segments.push(cur);
+                cur = [];
+              }
               return;
             }
-            d += `${started ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)} `;
-            started = true;
+            cur.push({ i, v: p.value });
           });
-          if (!d) return null;
-          const first = s.points.findIndex((p) => p.value !== null);
-          const last = s.points.length - 1 - [...s.points].reverse().findIndex((p) => p.value !== null);
-          const area = `${d} L${x(last).toFixed(1)},${PAD.top + ih} L${x(first).toFixed(1)},${PAD.top + ih} Z`;
+          if (cur.length) segments.push(cur);
+          if (!segments.length) return null;
+          const gid = `grad-${si}-${s.name.replace(/\W/g, '')}`;
           return (
             <g key={s.name}>
-              {s.area && <path d={area} fill={`url(#grad-${si}-${s.name.replace(/\W/g, '')})`} />}
-              <path
-                d={d}
-                fill="none"
-                stroke={s.color}
-                strokeWidth="2.1"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeDasharray={s.dashed ? '5 4' : undefined}
-              />
+              {segments.map((seg, si2) => {
+                const pts = seg.map((p) => ({ x: x(p.i), y: y(p.v) }));
+                const line = smoothPath(pts);
+                const baseY = (PAD.top + ih).toFixed(1);
+                const area = `${line} L${pts[pts.length - 1].x.toFixed(1)},${baseY} L${pts[0].x.toFixed(1)},${baseY} Z`;
+                return (
+                  <g key={si2}>
+                    {s.area && <path d={area} fill={`url(#${gid})`} />}
+                    {/* soft glow under the line */}
+                    <path d={line} fill="none" stroke={s.color} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" opacity="0.08" />
+                    <path
+                      d={line}
+                      fill="none"
+                      stroke={s.color}
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeDasharray={s.dashed ? '5 4' : undefined}
+                    />
+                  </g>
+                );
+              })}
             </g>
           );
         })}
 
-        {series.map((s) =>
-          s.points.map((p, i) =>
-            p.value === null ? null : (
-              <circle
-                key={`${s.name}-${p.date}`}
-                cx={x(i)}
-                cy={y(p.value)}
-                r={hover === i ? 4.2 : n > 45 ? 1.6 : 2.6}
-                fill="var(--surface)"
-                stroke={s.color}
-                strokeWidth="1.9"
-              />
+        {series.map((s) => {
+          const lastIdx = [...s.points].reverse().findIndex((p) => p.value !== null);
+          const lastI = lastIdx === -1 ? -1 : s.points.length - 1 - lastIdx;
+          return s.points.map((p, i) =>
+            p.value === null || (n > 30 && hover !== i && i !== lastI) ? null : (
+              <g key={`${s.name}-${p.date}`}>
+                {(i === lastI || hover === i) && (
+                  <circle cx={x(i)} cy={y(p.value)} r={hover === i ? 10 : 7} fill={s.color} opacity={hover === i ? 0.2 : 0.14} />
+                )}
+                <circle
+                  cx={x(i)}
+                  cy={y(p.value)}
+                  r={hover === i ? 5 : 3.1}
+                  fill={hover === i ? s.color : 'var(--surface)'}
+                  stroke={s.color}
+                  strokeWidth="2"
+                />
+                {hover === i && <circle cx={x(i)} cy={y(p.value)} r="1.8" fill="#fff" />}
+              </g>
             ),
-          ),
-        )}
+          );
+        })}
 
         {hover !== null && hover < n && (
-          <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + ih} stroke="var(--border-strong)" strokeWidth="1" />
+          <g pointerEvents="none">
+            <rect
+              x={PAD.left - 4}
+              y={PAD.top - 4}
+              width={iw + 8}
+              height={ih + 8}
+              rx="12"
+              fill="none"
+              stroke="rgba(255,255,255,0.6)"
+              strokeWidth="1"
+            />
+            <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + ih} stroke="var(--border-strong)" strokeWidth="1" strokeDasharray="3 3" />
+          </g>
         )}
 
         {ticks.map((t) => (
@@ -215,10 +274,10 @@ export function Chart({
             <text
               key={`xl${p.date}`}
               x={x(i)}
-              y={H - 5}
+              y={H - 6}
               textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
               fill="var(--text-muted)"
-              fontSize="10"
+              fontSize="9.5"
             >
               {fmtShort(p.date)}
             </text>
@@ -240,39 +299,33 @@ export function Chart({
 
       {hoverPt && (
         <div
+          className="chart-tip"
           style={{
-            position: 'absolute',
-            left: `${Math.min(88, Math.max(12, (x(hover!) / W) * 100))}%`,
-            top: -4,
-            transform: 'translate(-50%, -100%)',
-            background: 'var(--ink-900)',
-            color: '#fff',
-            padding: '5px 10px',
-            borderRadius: 8,
-            fontSize: 11,
-            fontWeight: 600,
-            pointerEvents: 'none',
-            whiteSpace: 'nowrap',
-            zIndex: 5,
-            boxShadow: 'var(--shadow)',
+            ...(hover! > (n - 1) * 0.55
+              ? { right: 8, left: 'auto', transform: 'none' }
+              : { left: 8, transform: 'none' }),
+            borderColor: `color-mix(in srgb, ${base.color} 38%, var(--border))`,
           }}
         >
-          <div style={{ opacity: 0.7, fontSize: 9.5, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-            {fmtWeekday(hoverPt.date)} · {fmtShort(hoverPt.date)}
-          </div>
+          <div className="chart-tip-date">{fmtShort(hoverPt.date)}</div>
           {series.map((s) => {
             const v = s.points[hover!]?.value ?? null;
             return (
-              <div key={s.name} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span style={{ width: 5, height: 5, borderRadius: 3, background: s.color }} />
-                <span style={{ opacity: 0.8 }}>{s.name}</span>
-                <span style={{ marginLeft: 'auto', fontWeight: 700 }}>
+              <div key={s.name} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 11, color: 'var(--text-soft)' }}>
+                <span style={{ width: 6, height: 6, borderRadius: 3, background: s.color }} />
+                <span>{s.name}</span>
+                <span style={{ marginLeft: 'auto', fontWeight: 700, color: 'var(--text)' }}>
                   {v === null ? '—' : round(v, decimals)}
                   {unit}
                 </span>
               </div>
             );
           })}
+          {hoverStatus && (
+            <div className="chart-tip-status" style={{ color: base.color }}>
+              {hoverStatus}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -448,6 +501,50 @@ function niceTicks(min: number, max: number, count: number): number[] {
   const out: number[] = [];
   for (let v = start; v <= max + step * 0.001; v += step) out.push(round(v, 2));
   return out.length >= 2 ? out : [round(min, 1), round(max, 1)];
+}
+
+/** Evenly spaced "nice" axis: 3–5 ticks that always cover the data. */
+function niceScale(lo: number, hi: number, maxTicks = 5): { min: number; max: number; ticks: number[] } {
+  const range = hi - lo || 1;
+  const mag = Math.pow(10, Math.floor(Math.log10(range / 4)));
+  const candidates = [1, 2, 2.5, 5, 10].map((m) => m * mag);
+  let step = candidates[candidates.length - 1];
+  for (const s of candidates) {
+    const start = Math.floor(lo / s) * s;
+    const end = Math.ceil(hi / s) * s;
+    if (Math.round((end - start) / s) + 1 <= maxTicks) {
+      step = s;
+      break;
+    }
+  }
+  let min = Math.floor(lo / step) * step;
+  let max = Math.ceil(hi / step) * step;
+  // pull edges in when the outer tick is far from the data (tight, readable axis)
+  if (min + step <= lo && lo - min > step * 0.65) min += step;
+  if (max - step >= hi && max - hi > step * 0.65) max -= step;
+  const ticks: number[] = [];
+  for (let v = min; v <= max + step * 0.001; v += step) ticks.push(round(v, 2));
+  return { min, max, ticks };
+}
+
+/** Smooth Catmull-Rom → cubic Bézier path through chart points. */
+function smoothPath(pts: { x: number; y: number }[]): string {
+  if (!pts.length) return '';
+  if (pts.length === 1) return `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+  if (pts.length === 2) return `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)} L${pts[1].x.toFixed(1)},${pts[1].y.toFixed(1)}`;
+  let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] ?? p2;
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  return d;
 }
 
 /** Convert nullable values into chart series points. */

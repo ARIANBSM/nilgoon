@@ -252,7 +252,7 @@ export function Dashboard({
 
       <div className="trend-stack">
         {trends.map((t) => (
-          <TrendCard key={t.key} title={t.title} value={t.value} points={t.points} color={t.color} days={range} />
+          <TrendCard key={t.key} title={t.title} value={t.value} points={t.points} color={t.color} />
         ))}
       </div>
 
@@ -420,13 +420,11 @@ function TrendCard({
   value,
   points,
   color,
-  days,
 }: {
   title: string;
   value: number | null;
   points: { date: ISODate; value: number | null }[];
   color: string;
-  days: number;
 }) {
   return (
     <article className="trend-card">
@@ -442,11 +440,12 @@ function TrendCard({
             </span>
           </div>
         </div>
-        <span className="trend-range">{days}-day score</span>
+        <span className="trend-range">Today’s score</span>
       </header>
       <Chart
         series={[{ name: title, color, area: true, points }]}
-        height={148}
+        height={158}
+        statusForValue={(v) => statusLabel(v)}
       />
     </article>
   );
