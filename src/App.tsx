@@ -146,6 +146,7 @@ export default function App() {
           onEraseAll={eraseAll}
           onToast={setToast}
           onReplaceData={(next) => setData(next)}
+          onNavigate={setRoute}
         />
       )}
       {route === 'methodology' && <Methodology />}

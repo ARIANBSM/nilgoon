@@ -119,25 +119,25 @@ export function History({
               <tbody>
                 {rows.map(({ check, report }) => (
                   <tr key={check.id}>
-                    <td>
+                    <td data-label="Date">
                       <div style={{ fontWeight: 600 }}>{fmtShort(check.date)}</div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{fmtWeekday(check.date)}</div>
                     </td>
-                    <td>{fmtDuration(check.sleepDurationMin)}</td>
-                    <td>{check.sleepQuality}/5</td>
-                    <td>{check.rhr ?? '—'}</td>
-                    <td>{check.hrv ?? '—'}</td>
-                    <td>{check.fatigue}/10</td>
-                    <td>{check.stress}/10</td>
-                    <td style={{ fontWeight: 700, color: STATUS_COLOR[report.status] }}>
+                    <td data-label="Sleep">{fmtDuration(check.sleepDurationMin)}</td>
+                    <td data-label="Quality">{check.sleepQuality}/5</td>
+                    <td data-label="RHR">{check.rhr ?? '—'}</td>
+                    <td data-label="HRV">{check.hrv ?? '—'}</td>
+                    <td data-label="Fatigue">{check.fatigue}/10</td>
+                    <td data-label="Stress">{check.stress}/10</td>
+                    <td data-label="Readiness" style={{ fontWeight: 700, color: STATUS_COLOR[report.status] }}>
                       {report.readiness.value ?? '—'}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <StatusPill score={report.readiness.value} />
                     </td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <button className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => onEdit(check)} aria-label="Edit entry">
-                        <IconEdit size={14} />
+                    <td className="cell-actions" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <button className="icon-btn" onClick={() => onEdit(check)} aria-label="Edit entry">
+                        <IconEdit size={16} />
                       </button>{' '}
                       {confirmId === check.id ? (
                         <button
@@ -150,13 +150,8 @@ export function History({
                           Confirm
                         </button>
                       ) : (
-                        <button
-                          className="icon-btn"
-                          style={{ width: 28, height: 28 }}
-                          onClick={() => setConfirmId(check.id)}
-                          aria-label="Delete entry"
-                        >
-                          <IconTrash size={14} />
+                        <button className="icon-btn" onClick={() => setConfirmId(check.id)} aria-label="Delete entry">
+                          <IconTrash size={16} />
                         </button>
                       )}
                     </td>

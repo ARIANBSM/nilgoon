@@ -47,23 +47,25 @@ export function MobileShell({
         </div>
       </header>
 
-      <div className="m-body" key={route}>
+      <div className="m-body" key={route} data-route={route}>
         {children}
       </div>
 
       <nav className="m-tabbar" aria-label="Primary">
-        {NAV.map((n) => {
+        {NAV.filter((n) => n.key !== 'methodology').map((n) => {
           const Icon = n.icon;
           const active = route === n.key;
+          const label = n.key === 'profile' ? 'You' : n.short;
           return (
             <button
               key={n.key}
               className={`m-tab ${active ? 'active' : ''}`}
               onClick={() => onNavigate(n.key)}
               aria-current={active ? 'page' : undefined}
+              aria-label={n.label}
             >
               <Icon size={21} />
-              <span>{n.short}</span>
+              <span>{label}</span>
               {n.key === 'dashboard' && !hasToday && <span className="m-tab-dot" aria-label="Check-in pending" />}
             </button>
           );

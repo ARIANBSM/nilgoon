@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { NilgoonData, Profile, Stroke, Level } from '../lib/types';
 import { round, computeBaseline, todayISO, mean } from '../lib/utils';
 import { Card, CardHead, Empty, Bar } from '../components/ui';
-import { IconDownload, IconTrash, IconInfo } from '../components/icons';
+import { IconDownload, IconTrash, IconInfo, IconBook } from '../components/icons';
 import { checksCsv, sessionsCsv, fullBackupJson, download, stamp } from '../lib/export';
 import { loadData } from '../lib/storage';
 
@@ -15,12 +15,14 @@ export function ProfilePage({
   onEraseAll,
   onToast,
   onReplaceData,
+  onNavigate,
 }: {
   data: NilgoonData;
   onChange: (p: Profile) => void;
   onEraseAll: () => void;
   onToast: (t: string) => void;
   onReplaceData: (next: NilgoonData) => void;
+  onNavigate?: (route: 'methodology') => void;
 }) {
   const [confirmErase, setConfirmErase] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -300,6 +302,13 @@ export function ProfilePage({
               <IconTrash size={15} /> Delete all stored records
             </button>
           )}
+        </Card>
+
+        <Card className="only-mobile">
+          <CardHead title="How scores work" sub="Every formula, scale and baseline rule" />
+          <button className="btn btn-ghost" style={{ width: '100%' }} onClick={() => onNavigate?.('methodology')}>
+            <IconBook size={15} /> Open Methodology
+          </button>
         </Card>
       </div>
     </>

@@ -698,3 +698,234 @@
   min-width: 0;
   overflow: hidden;
 }
+
+/* =========================================================================
+   STAGE 3 — phone usability pass
+   Everything below is scoped to the mobile shell only (or a <=767px media
+   query for the shared modal/toast). Desktop and tablet are untouched.
+   ========================================================================= */
+
+.only-mobile { display: none !important; }
+.app-shell-mobile .only-mobile { display: block !important; }
+
+/* ---- app bar: no crowding at 320–360px, CTA stays clear ---- */
+.m-appbar { gap: 8px; }
+.m-appbar-date { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 360px) {
+  .m-appbar-date { display: none; }
+  .m-appbar-mark { width: 30px; height: 30px; }
+  .m-cta { padding-inline: 10px; }
+}
+
+/* ---- 44px touch targets everywhere on the phone ---- */
+.m-body .btn,
+.m-body .btn-sm,
+.m-body .icon-btn,
+.m-body input:not([type='range']),
+.m-body select,
+.m-body textarea,
+.m-cta,
+.m-iconbtn {
+  min-height: 44px;
+}
+
+.m-body .btn,
+.m-body .btn-sm {
+  padding: 10px 14px;
+  font-size: 13.5px;
+  border-radius: 11px;
+}
+
+.m-body .icon-btn { width: 44px; height: 44px; }
+
+/* 16px stops iOS Safari from zooming the page when a field is focused */
+.m-body input:not([type='range']),
+.m-body select,
+.m-body textarea {
+  font-size: 16px;
+  padding: 10px 12px;
+}
+
+.m-body .segmented { width: 100%; }
+.m-body .segmented button {
+  flex: 1 1 0;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* slider rows: bigger thumb + roomier row */
+.m-body .slider-row { padding: 12px 0; gap: 10px; }
+.m-body input[type='range'] { min-height: 44px; }
+
+/* ---- bottom tab bar: 5 tabs, opaque glass, safe-area aware ---- */
+.m-tabbar {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 -6px 22px rgba(13, 32, 62, 0.10);
+}
+
+.m-tab {
+  min-height: calc(var(--m-tabbar-h) - 1px);
+  font-size: 11.5px;
+  gap: 4px;
+  padding: 6px 4px 6px;
+}
+
+.m-tab span { max-width: 100%; }
+.m-tab.active { font-weight: 750; }
+
+/* keep the last card clear of the fixed bar, even without safe-area */
+.app-shell-mobile { padding-bottom: calc(var(--m-tabbar-h) + var(--m-bottom-inset) + 14px); }
+
+/* ---- page heads: kill duplicate title, expose hidden controls ---- */
+.m-body .page-head {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.m-body .page-head h1 {
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+.m-body .page-head p {
+  font-size: 13.5px;
+  line-height: 1.55;
+  margin-top: 3px;
+}
+
+/* the app bar already names these routes — don't repeat the H1 */
+.m-body[data-route='performance'] .page-head h1,
+.m-body[data-route='training'] .page-head h1,
+.m-body[data-route='history'] .page-head h1,
+.m-body[data-route='profile'] .page-head h1,
+.m-body[data-route='methodology'] .page-head h1 {
+  display: none;
+}
+
+/* desktop hides .page-head-actions below 700px, which also hides the
+   Performance day picker on a phone — bring the controls back full-width */
+.m-body .page-head-actions {
+  display: flex;
+  margin-left: 0;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.m-body .page-head-actions > .btn { flex: 1 1 auto; }
+.m-body .page-head-actions > select { flex: 1 1 100%; min-width: 0; }
+
+/* the dashboard's desktop-only shortcut buttons duplicate the app bar CTA
+   and the Scores tab — hide them on the phone */
+.m-body[data-route='dashboard'] .page-head-actions { display: none; }
+
+/* ---- data tables become stacked cards ---- */
+.m-body .table {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.m-body .table thead { display: none; }
+
+.m-body .table tbody {
+  display: grid;
+  gap: 10px;
+}
+
+.m-body .table tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.m-body .table td {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  border: none;
+  padding: 4px 0;
+  font-size: 13.5px;
+  text-align: right;
+  white-space: normal;
+}
+
+.m-body .table td::before {
+  content: attr(data-label);
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.m-body .table td:first-child {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px dashed var(--border);
+  font-size: 14px;
+}
+
+.m-body .table td:first-child > div:first-child { font-size: 14.5px; }
+
+.m-body .table td.cell-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.m-body .table td.cell-actions::before { content: none; }
+
+/* ---- modal as a full-height phone sheet with a reachable footer ---- */
+@media (max-width: 767px) {
+  .overlay { padding: 0; align-items: stretch; }
+  .modal {
+    max-width: none;
+    border-radius: 0;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+  }
+  .modal-head { padding: 14px 16px 12px; }
+  .modal-body { padding: 14px 16px 8px; flex: 1; overflow-y: auto; }
+  .modal-foot {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    flex-wrap: wrap;
+  }
+  .modal-foot .btn { min-height: 44px; }
+  .overlay .icon-btn { width: 44px; height: 44px; }
+  .overlay input[type='range'] { min-height: 44px; }
+  .modal-body { padding-bottom: 20px; }
+  .overlay input:not([type='range']),
+  .overlay select,
+  .overlay textarea { font-size: 16px; min-height: 44px; padding: 10px 12px; }
+  .toast-stack { bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
+
+/* ---- smaller phones: keep cards breathable, never clipped ---- */
+@media (max-width: 420px) {
+  .m-body .card { padding: 14px; }
+  .m-body .grid-2 > * { min-width: 0; }
+  .m-body .hero { padding: 18px; }
+  .m-body .hero-ring-value { font-size: 40px; }
+}

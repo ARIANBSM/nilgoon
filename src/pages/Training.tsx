@@ -303,26 +303,21 @@ export function Training({
               <tbody>
                 {recent.map((s) => (
                   <tr key={s.id}>
-                    <td>
+                    <td data-label="Date">
                       <div style={{ fontWeight: 600 }}>{relativeDay(s.date)}</div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{fmtShort(s.date)}</div>
                     </td>
-                    <td>{s.type}</td>
-                    <td>{s.durationMin} min</td>
-                    <td>{s.rpe}</td>
-                    <td style={{ fontWeight: 650 }}>{sessionLoad(s)} AU</td>
-                    <td>{s.distanceM ? `${s.distanceM.toLocaleString()} m` : '—'}</td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <button className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => startEdit(s)} aria-label="Edit">
-                        <IconEdit size={14} />
+                    <td data-label="Type">{s.type}</td>
+                    <td data-label="Duration">{s.durationMin} min</td>
+                    <td data-label="RPE">{s.rpe}</td>
+                    <td data-label="Load" style={{ fontWeight: 650 }}>{sessionLoad(s)} AU</td>
+                    <td data-label="Distance">{s.distanceM ? `${s.distanceM.toLocaleString()} m` : '—'}</td>
+                    <td className="cell-actions" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <button className="icon-btn" onClick={() => startEdit(s)} aria-label="Edit">
+                        <IconEdit size={16} />
                       </button>{' '}
-                      <button
-                        className="icon-btn"
-                        style={{ width: 28, height: 28 }}
-                        onClick={() => onDelete(s.id)}
-                        aria-label="Delete"
-                      >
-                        <IconTrash size={14} />
+                      <button className="icon-btn" onClick={() => onDelete(s.id)} aria-label="Delete">
+                        <IconTrash size={16} />
                       </button>
                     </td>
                   </tr>
