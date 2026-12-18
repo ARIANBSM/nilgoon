@@ -4,6 +4,7 @@ import App from './App';
 import './index.css';
 import './mobile.css';
 import './coach.css';
+import './owner.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

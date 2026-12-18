@@ -16,6 +16,7 @@ leaves the device unless you export it.
 
 - [What it does](#what-it-does)
 - [Coach dashboard](#coach-dashboard)
+- [Roles & Owner Control Panel](#roles--owner-control-panel)
 - [Scoring methodology](#scoring-methodology)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
@@ -64,13 +65,32 @@ The complete formula documentation, in the product, on one page.
 
 ---
 
+## Roles & Owner Control Panel
+
+One verified **Owner** account holds exclusive authority over roles. Full reference:
+[`OWNER_CONTROL.md`](OWNER_CONTROL.md).
+
+- **Owner Control Panel** — a separate workspace at `#/owner/*`, never a public tab: System Overview,
+  User Management, Role Management, Coach Management, Admin Management, Audit Logs, Platform Settings.
+- **Roles** — Athlete (default), Coach (Owner-assigned only), Admin (read-only console), Owner (fixed by
+  a trusted database migration; exactly one; cannot be created or changed through any API).
+- **Owner authentication** — identity comes from `private.owner_bootstrap` + the server-side
+  `apply_owner_bootstrap()`; never from frontend variables, storage or URLs. A unique index and a
+  trigger protect the Owner row.
+- **Suspension** — a restrictive RLS policy on every table plus `status = 'active'` checks in all
+  helpers and RPCs block suspended accounts immediately, even with a valid JWT.
+- **Navigation** — athletes see only swimmer features (the old “Coach” tab is removed; coach sharing
+  lives under Profile → Coach connection). Coaches land on the Coach Dashboard, admins get a read-only
+  Admin console, the Owner lands in the Owner panel. Unauthorized URLs redirect and the database
+  rejects them regardless.
+
 ## Coach dashboard
 
 A separate, database-secured workspace for coaches — `#/coach/overview` — built on the same Supabase
-project and the same scoring engine. Full technical reference: [`COACH_DASHBOARD.md`](COACH_DASHBOARD.md).
+project and the same scoring engine. Only accounts the Owner has given the Coach role can open it. Full technical reference: [`COACH_DASHBOARD.md`](COACH_DASHBOARD.md).
 
-- **Accounts & roles** — athlete / coach / admin. Signing up as “Coach” only requests access; an admin
-  must approve it before the coach dashboard unlocks.
+- **Accounts & roles** — athlete / coach / admin / owner. Signing up as “Coach” only requests access;
+  the Owner must approve it or assign the Coach role directly before the coach dashboard unlocks.
 - **Connections** — single-use, expiring invitation codes. The swimmer sees who is asking and exactly
   what will be shared, then approves or declines. Either side can disconnect; access stops immediately.
 - **Overview** — connected / active / today's check-ins / missing / average readiness (with contributor
@@ -195,9 +215,11 @@ npm run lint         # oxlint
 ### Running the tests
 
 ```bash
-node scripts/coach_unit_test.mjs   # 26 pure-logic tests (alerts, summaries, aggregates, CSV, routes)
+node scripts/coach_unit_test.mjs   # 28 pure-logic tests (alerts, summaries, aggregates, CSV, routes, nav)
 npm run build                      # type-check + production build
-python3 scripts/coach_rls_test.py  # 73 live RLS/authorisation tests (needs .env.local + Management API token)
+python3 scripts/owner_rls_test.py  # 88 live Owner/role/suspension/audit checks
+python3 scripts/coach_rls_test.py  # 55 live coach-workflow RLS checks
+# (live scripts need .env.local + a Supabase Management API token kept outside the repo)
 ```
 
 The RLS suite creates and removes its own `ng-test-*@example.com` accounts.
@@ -253,11 +275,17 @@ nilgoon/
 │       ├── CoachConnect.tsx        # swimmer-side connection manager (#/coach)
 │       └── coach/                  # coach dashboard pages (Overview, Swimmers, …)
 ├── src/lib/coach*.ts               # coach data access, insights, reports, nav
-├── src/coach.css                   # coach design system additions
-├── supabase/coach_dashboard.sql    # roles, connections, invitations, notes, alerts, RLS
+├── src/lib/owner*.ts               # owner RPC client, types, routes
+├── src/pages/owner/                # Owner Control Panel pages (#/owner/*)
+├── src/pages/AdminConsole.tsx      # read-only admin directory (#/admin)
+├── src/coach.css · src/owner.css   # coach + owner design system additions
+├── supabase/coach_dashboard.sql    # connections, invitations, notes, alerts, RLS
+├── supabase/owner_control.sql      # roles, Owner bootstrap, suspension, audit, settings, RLS
 ├── COACH_DASHBOARD.md              # coach dashboard technical reference
+├── OWNER_CONTROL.md                # Owner panel & role model technical reference
 ├── scripts/coach_unit_test.mjs     # pure logic tests (node)
-├── scripts/coach_rls_test.py       # live RLS authorisation tests
+├── scripts/owner_rls_test.py       # live Owner/role/security checks
+├── scripts/coach_rls_test.py       # live coach-workflow RLS checks
 ├── vite.config.ts                  # base: './' → works on project pages and custom domains
 ├── tsconfig*.json
 └── package.json
@@ -306,7 +334,7 @@ data is repaired rather than crashing the app. Because all reads/writes go throu
 
 ## Accounts & authentication
 
-NILGOON requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the SQL schema, RLS policies, environment variables and deployment steps. The coach dashboard needs one additional migration — [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) — plus a one-time SQL bootstrap of the first administrator (see [`COACH_DASHBOARD.md`](COACH_DASHBOARD.md) §4). Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time, the app shows a clearly-labelled setup screen instead of a fake login.
+NILGOON requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the SQL schema, RLS policies, environment variables and deployment steps. Coach + Owner features need two additional migrations — [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) and [`supabase/owner_control.sql`](supabase/owner_control.sql) — plus the one-time Owner bootstrap (see [`OWNER_CONTROL.md`](OWNER_CONTROL.md) §2). Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time, the app shows a clearly-labelled setup screen instead of a fake login.
 
 ## Deployment
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Route } from '../lib/nav';
-import { MOBILE_TITLES, NAV } from '../lib/nav';
+import { MOBILE_TITLES, NAV, type NavEntry } from '../lib/nav';
 import { IconPlus, IconSun, IconMoon, IconSearch } from './icons';
 import teamMark from '../assets/nilgoon-mark.png';
 
@@ -15,8 +15,10 @@ export function MobileShell({
   onOpenSearch,
   children,
   dateLabel,
+  nav = NAV,
 }: {
   route: Route;
+  nav?: NavEntry[];
   onNavigate: (r: Route) => void;
   onOpenCheck: () => void;
   hasToday: boolean;
@@ -57,7 +59,7 @@ export function MobileShell({
       </div>
 
       <nav className="m-tabbar" aria-label="Primary">
-        {NAV.filter((n) => n.key !== 'methodology').map((n) => {
+        {nav.filter((n) => n.key !== 'methodology').map((n) => {
           const Icon = n.icon;
           const active = route === n.key;
           const label = n.key === 'profile' ? 'You' : n.short;

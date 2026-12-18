@@ -12,7 +12,6 @@ export function CoachShell({
   email,
   name,
   roleLabel,
-  isAdmin,
   attentionCount,
   theme,
   onToggleTheme,
@@ -25,7 +24,6 @@ export function CoachShell({
   email: string;
   name: string;
   roleLabel: string;
-  isAdmin: boolean;
   attentionCount: number;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -38,7 +36,7 @@ export function CoachShell({
     setOpen(false);
     navigate(coachHash(page));
   };
-  const items = COACH_NAV.filter((n) => !n.adminOnly || isAdmin);
+  const items = COACH_NAV;
   const activePage: CoachPage = route.page;
 
   return (

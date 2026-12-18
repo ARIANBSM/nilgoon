@@ -1,0 +1,344 @@
+/* =========================================================================
+   NILGOON — Owner Control Panel
+   Same design language as the coach workspace, with a violet owner accent.
+   ========================================================================= */
+
+.owner-shell .coach-side {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--violet-400) 9%, var(--surface)), var(--surface) 42%);
+}
+
+.owner-mark {
+  background: linear-gradient(135deg, #2b2f7a, #7c5cf0) !important;
+}
+
+.owner-shell .coach-nav-item.active {
+  background: color-mix(in srgb, var(--violet-400) 15%, transparent);
+  color: #6d4fd8;
+}
+
+[data-theme='dark'] .owner-shell .coach-nav-item.active {
+  color: #c4b5fd;
+}
+
+.owner-chip {
+  color: #6d4fd8 !important;
+  background: color-mix(in srgb, var(--violet-400) 14%, transparent) !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-theme='dark'] .owner-chip {
+  color: #c4b5fd !important;
+}
+
+.owner-top-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #6d4fd8;
+  background: color-mix(in srgb, var(--violet-400) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--violet-400) 30%, transparent);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+[data-theme='dark'] .owner-top-tag {
+  color: #c4b5fd;
+}
+
+.owner-notice {
+  background: color-mix(in srgb, var(--violet-400) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--violet-400) 26%, transparent);
+}
+
+.owner-notice svg {
+  color: var(--violet-400);
+}
+
+/* ----------------------------------------------------------- role badges */
+
+.pill.role-owner {
+  background: color-mix(in srgb, var(--violet-400) 18%, transparent);
+  color: #5b3fd0;
+}
+
+[data-theme='dark'] .pill.role-owner {
+  color: #c4b5fd;
+}
+
+.pill.role-admin {
+  background: color-mix(in srgb, var(--amber-400) 16%, transparent);
+  color: #8a6400;
+}
+
+[data-theme='dark'] .pill.role-admin {
+  color: var(--moderate);
+}
+
+.pill.role-coach {
+  background: color-mix(in srgb, var(--cyan-400) 16%, transparent);
+  color: #0b6a8f;
+}
+
+[data-theme='dark'] .pill.role-coach {
+  color: var(--cyan-400);
+}
+
+.pill.role-athlete {
+  background: color-mix(in srgb, var(--blue-500) 12%, transparent);
+  color: var(--blue-600);
+}
+
+[data-theme='dark'] .pill.role-athlete {
+  color: var(--blue-300);
+}
+
+.pill.role-owner svg,
+.pill.role-admin svg {
+  flex-shrink: 0;
+}
+
+/* ------------------------------------------------------------- overview */
+
+.owner-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.owner-role-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.owner-role-bar .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.owner-role-bar .n {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.owner-role-bar .pct {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  min-width: 34px;
+  text-align: right;
+}
+
+.owner-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+
+.owner-kpi-row .k {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.owner-kpi-row .v {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* -------------------------------------------------------------- users */
+
+.owner-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.owner-id code {
+  font-size: 11.5px;
+  color: var(--text-soft);
+}
+
+.owner-id .copied {
+  font-size: 10px;
+  color: var(--good);
+  font-weight: 700;
+}
+
+.owner-count-chip {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+
+.link-btn {
+  color: var(--blue-600);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+[data-theme='dark'] .link-btn {
+  color: #8ebdff;
+}
+
+/* ----------------------------------------------------------- role change */
+
+.role-change-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.role-change-row .arrow {
+  color: var(--text-muted);
+  font-size: 15px;
+}
+
+/* --------------------------------------------------------- audit / states */
+
+.audit-action {
+  font-weight: 650;
+  font-size: 12.5px;
+}
+
+.state-code {
+  font-size: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+.owner-activity-head {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+}
+
+.owner-activity-head .k {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.owner-activity-head .v {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* ------------------------------------------------------------ settings */
+
+.owner-setting {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.owner-setting:last-of-type {
+  border-bottom: none;
+}
+
+.owner-setting .t {
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.owner-setting .d {
+  font-size: 12.5px;
+  color: var(--text-soft);
+  line-height: 1.5;
+  max-width: 640px;
+}
+
+.owner-setting > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.owner-switch {
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.18s ease;
+  margin-top: 2px;
+}
+
+.owner-switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.18s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.owner-switch.on {
+  background: var(--violet-400);
+}
+
+.owner-switch.on span {
+  transform: translateX(20px);
+}
+
+/* signup role toggle when coach option is hidden */
+.auth-role-toggle > :only-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 1023px) {
+  .owner-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .owner-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .owner-setting {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .owner-top-tag {
+    display: none;
+  }
+}

@@ -4,7 +4,7 @@ import type { NilgoonData, MorningCheck, TrainingSession } from './lib/types';
 import { loadData, upsertCheck, deleteCheck, upsertSession, deleteSession, type CheckDraft } from './lib/storage';
 import { todayISO, fmtLong } from './lib/utils';
 import { buildDailyReport } from './lib/scoring';
-import { routeFromHash, TITLES } from './lib/nav';
+import { routeFromHash, TITLES, navFor } from './lib/nav';
 import type { Route } from './lib/nav';
 import { useViewport } from './lib/viewport';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
@@ -28,8 +28,8 @@ import { AuthScreen, ResetPasswordScreen, SetupRequired } from './components/Aut
 import { Dashboard } from './pages/Dashboard';
 import { CoachConnect } from './pages/CoachConnect';
 import { parseCoachHash } from './lib/coachNav';
+import { parseOwnerHash, ownerHash } from './lib/ownerNav';
 import { fetchMyAccount, ATHLETE_ACCOUNT, type MyAccount } from './lib/roles';
-import { NAV } from './lib/nav';
 import { IconPlus, IconSun, IconMoon, IconSearch, IconCheck, IconSparkle, IconArrowUp } from './components/icons';
 import teamMark from './assets/nilgoon-mark.png';
 
@@ -39,6 +39,8 @@ const History = lazy(() => import('./pages/History').then((m) => ({ default: m.H
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
 const Methodology = lazy(() => import('./pages/Methodology').then((m) => ({ default: m.Methodology })));
 const CoachApp = lazy(() => import('./pages/coach/CoachApp').then((m) => ({ default: m.CoachApp })));
+const OwnerApp = lazy(() => import('./pages/owner/OwnerApp').then((m) => ({ default: m.OwnerApp })));
+const AdminConsole = lazy(() => import('./pages/AdminConsole').then((m) => ({ default: m.AdminConsole })));
 
 type Toast = { id: number; msg: string; kind: 'success' | 'warn' };
 
@@ -165,12 +167,27 @@ export default function App() {
 
   if (!account) return <AuthLoading label="Loading your account…" />;
 
+  if (account.isSuspended) {
+    return (
+      <RoleGate
+        badge="Account suspended"
+        title="This account has been suspended"
+        body="Access to every NILGOON area is blocked while the account is suspended. Your data has not been deleted. Contact the NILGOON Owner if you believe this is a mistake."
+        actions={
+          <button className="btn btn-primary" onClick={signOut}>
+            Log out
+          </button>
+        }
+      />
+    );
+  }
+
   if (account.role === 'coach' && account.coachStatus === 'pending' && !swimmerWhilePending) {
     return (
       <RoleGate
         badge="⏳ Awaiting approval"
         title="Your coach account is being reviewed"
-        body={`An administrator must verify and approve coach accounts before the coach dashboard unlocks. ${userEmail} currently has normal swimmer access only — no athlete data is visible to it.`}
+        body={`Coach access is only granted by the NILGOON Owner. ${userEmail} currently has normal swimmer access only — no coach dashboard and no athlete data is visible to it.`}
         actions={
           <>
             <button className="btn btn-primary" onClick={() => setReloadTick((t) => t + 1)}>
@@ -193,7 +210,7 @@ export default function App() {
       <RoleGate
         badge="Coach access not approved"
         title="Your coach request was not approved"
-        body="You can keep using NILGOON as a swimmer. If you believe this is a mistake, contact the platform administrator who sent you the invitation."
+        body="You can keep using NILGOON as a swimmer. Coach roles are assigned exclusively by the website Owner — if you believe this is a mistake, contact the Owner."
         actions={
           <>
             <button className="btn btn-primary" onClick={() => setSwimmerWhilePending(true)}>
@@ -347,7 +364,7 @@ function AuthedApp({
   onDeleteAccount: () => Promise<void>;
 }) {
   const [data, setData] = useState<NilgoonData>(initialData);
-  const defaultHash = account.canCoach ? '/coach/overview' : '/dashboard';
+  const defaultHash = account.isOwner ? '/owner/overview' : account.canCoach ? '/coach/overview' : '/dashboard';
   const [hash, setHash] = useState(() => window.location.hash || `#${defaultHash}`);
   const navigate = useCallback((h: string) => {
     const next = h.startsWith('/') ? h : `/${h}`;
@@ -355,6 +372,8 @@ function AuthedApp({
     else window.location.hash = `#${next}`;
   }, []);
   const coachRoute = parseCoachHash(hash);
+  const ownerRoute = parseOwnerHash(hash);
+  const navItems = useMemo(() => navFor(account.isAdmin), [account.isAdmin]);
   const route: Route = routeFromHash(hash) ?? 'dashboard';
   const inviteParam = useMemo(() => {
     const q = hash.split('?')[1] ?? '';
@@ -450,15 +469,18 @@ function AuthedApp({
     return () => window.removeEventListener('hashchange', onHash);
   }, [defaultHash]);
 
-  /* a non-coach account opening a coach URL is sent back to the swimmer app */
+  /* protected routes: anyone without the matching role is sent back */
   useEffect(() => {
     if (coachRoute && !account.canCoach) navigate('/dashboard');
   }, [coachRoute, account.canCoach, navigate]);
 
-  /* an approved coach landing on the swimmer-side Coach page goes to the dashboard */
   useEffect(() => {
-    if (account.canCoach && route === 'coach' && !inviteParam) navigate('/coach/overview');
-  }, [account.canCoach, route, inviteParam, navigate]);
+    if (ownerRoute && !account.isOwner) navigate('/dashboard');
+  }, [ownerRoute, account.isOwner, navigate]);
+
+  useEffect(() => {
+    if (route === 'admin' && !account.isAdmin) navigate('/dashboard');
+  }, [route, account.isAdmin, navigate]);
 
   useEffect(() => {
     const theme = data.settings.theme;
@@ -595,6 +617,34 @@ function AuthedApp({
     );
   };
 
+  if (ownerRoute && account.isOwner) {
+    return (
+      <Suspense
+        fallback={
+          <div className="coach-app" style={{ gridTemplateColumns: '1fr' }}>
+            <div className="coach-page">
+              <div className="c-skeleton" role="status" aria-label="Loading owner control panel">
+                <div className="skeleton sk-title" />
+                <div className="skeleton sk-card" />
+                <div className="skeleton sk-card" style={{ height: 200 }} />
+              </div>
+            </div>
+          </div>
+        }
+      >
+        <OwnerApp
+          user={user}
+          route={ownerRoute}
+          navigate={navigate}
+          theme={data.settings.theme}
+          onToggleTheme={toggleTheme}
+          onSignOut={onSignOut}
+          onOpenSwimmerApp={() => navigate('/dashboard')}
+        />
+      </Suspense>
+    );
+  }
+
   if (coachRoute && account.canCoach) {
     return (
       <Suspense
@@ -681,13 +731,14 @@ function AuthedApp({
           />
         )}
         {route === 'methodology' && <Methodology />}
-        {route === 'coach' && (
+        {route === 'connect' && (
           <CoachConnect
             account={account}
             inviteParam={inviteParam}
             onOpenCoachDashboard={() => navigate('/coach/overview')}
           />
         )}
+        {route === 'admin' && account.isAdmin && <AdminConsole />}
       </Suspense>
     </div>
   );
@@ -702,6 +753,7 @@ function AuthedApp({
     theme: data.settings.theme,
     onToggleTheme: toggleTheme,
     dateLabel,
+    nav: navItems,
   };
 
   const chrome =
@@ -726,7 +778,7 @@ function AuthedApp({
           </div>
 
           <nav className="nav" aria-label="Primary">
-            {NAV.map((n) => {
+            {navItems.map((n) => {
               const Icon = n.icon;
               return (
                 <button
@@ -759,6 +811,11 @@ function AuthedApp({
                 {account.canCoach && (
                   <button className="btn btn-primary btn-sm" onClick={() => navigate('/coach/overview')}>
                     Coach dashboard
+                  </button>
+                )}
+                {account.isOwner && (
+                  <button className="btn btn-primary btn-sm" onClick={() => navigate(ownerHash('overview'))}>
+                    Owner control panel
                   </button>
                 )}
                 <button className="btn btn-ghost btn-sm" onClick={onSignOut}>

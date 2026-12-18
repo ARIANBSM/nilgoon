@@ -1,371 +1,214 @@
 #!/usr/bin/env python3
-"""End-to-end authorisation tests for NILGOON's coach dashboard.
+"""Coach workflow — live RLS tests.
 
-Runs against the live Supabase project using only the PUBLIC anon key and
-real signed-in JWTs — i.e. exactly what a browser could do. It proves that
-Row Level Security, not the frontend, enforces access.
+Focus: swimmer-approved connections, read-only coach access, groups, notes,
+alerts, revocation. Role administration itself is covered by
+owner_rls_test.py.
 
-Usage: python3 scripts/coach_rls_test.py [--keep]
+Usage: python3 scripts/coach_rls_test.py
 """
-import json
 import sys
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 import uuid
 
-sys.path.insert(0, '/root/.hermes/scripts')
 sys.path.insert(0, 'scripts')
-from supabase_sql import run_sql  # noqa: E402
-
-ENV = {}
-for line in open('.env.local'):
-    if '=' in line:
-        k, v = line.strip().split('=', 1)
-        ENV[k] = v
-BASE = ENV['VITE_SUPABASE_URL']
-ANON = ENV['VITE_SUPABASE_ANON_KEY']
-
-PASSED = []
-FAILED = []
-
-
-def check(name, cond, detail=''):
-    (PASSED if cond else FAILED).append(name)
-    print(('  PASS  ' if cond else '  FAIL  ') + name + (f'  [{detail}]' if detail and not cond else ''))
-
-
-def req(method, path, token=None, body=None, prefer=None, params=None):
-    url = BASE + path + ('?' + urllib.parse.urlencode(params) if params else '')
-    headers = {'apikey': ANON, 'Content-Type': 'application/json'}
-    if token:
-        headers['Authorization'] = f'Bearer {token}'
-    if prefer:
-        headers['Prefer'] = prefer
-    data = json.dumps(body).encode() if body is not None else None
-    r = urllib.request.Request(url, data=data, headers=headers, method=method)
-    try:
-        with urllib.request.urlopen(r, timeout=60) as resp:
-            raw = resp.read().decode()
-            return resp.status, (json.loads(raw) if raw else None)
-    except urllib.error.HTTPError as e:
-        raw = e.read().decode()
-        try:
-            return e.code, json.loads(raw)
-        except Exception:
-            return e.code, raw
-
-
-def sql(query):
-    status, body = run_sql(query)
-    if status >= 300:
-        raise RuntimeError(f'SQL failed ({status}): {body[:500]}')
-    return body
-
-
-def make_user(prefix, full_name, role='athlete'):
-    email = f'ng-test-{prefix}-{uuid.uuid4().hex[:8]}@example.com'
-    password = 'NgTest!' + uuid.uuid4().hex[:10]
-    uid = str(uuid.uuid4())
-    meta = json.dumps({'full_name': full_name, 'requested_role': 'coach' if role == 'coach' else 'athlete'})
-    app_meta = json.dumps({'provider': 'email', 'providers': ['email']})
-    sql(
-        "insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, "
-        "raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, email_change, "
-        "email_change_token_new, recovery_token) values ("
-        "'00000000-0000-0000-0000-000000000000', '{uid}', 'authenticated', 'authenticated', '{email}', "
-        "crypt('{pw}', gen_salt('bf')), now(), '{app}'::jsonb, '{meta}'::jsonb, now(), now(), '', '', '', '')"
-        .format(uid=uid, email=email, pw=password, app=app_meta, meta=meta)
-    )
-    sql(
-        "insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at, id) "
-        "values ('{uid}', '{uid}', jsonb_build_object('sub', '{uid}', 'email', '{email}'), 'email', now(), now(), now(), gen_random_uuid())"
-        .format(uid=uid, email=email)
-    )
-    status, data = req('POST', '/auth/v1/token', params={'grant_type': 'password'}, body={'email': email, 'password': password})
-    if status != 200:
-        raise RuntimeError(f'login failed for {email}: {status} {data}')
-    return {'id': uid, 'email': email, 'token': data['access_token'], 'name': full_name}
-
-
-def rpc(user, fn, args=None):
-    return req('POST', f'/rest/v1/rpc/{fn}', token=user['token'], body=args or {})
-
-
-def get(user, table, params):
-    return req('GET', f'/rest/v1/{table}', token=user['token'], params=params)
-
-
-def post(user, table, row, prefer='return=representation'):
-    return req('POST', f'/rest/v1/{table}', token=user['token'], body=row, prefer=prefer)
-
-
-def patch(user, table, params, row):
-    return req('PATCH', f'/rest/v1/{table}', token=user['token'], params=params, body=row)
-
-
-def delete(user, table, params):
-    return req('DELETE', f'/rest/v1/{table}', token=user['token'], params=params)
-
-
-def iso(d):
-    return time.strftime('%Y-%m-%d', time.gmtime(time.time() - d * 86400))
+import owner_rls_test as T  # shared REST/SQL helpers + check()
 
 
 def main():
-    keep = '--keep' in sys.argv
     tag = uuid.uuid4().hex[:6]
-    print(f'\nNILGOON coach RLS test run {tag}\n')
+    print(f'\nNILGOON coach workflow test run {tag}\n')
+    coach = T.make_user('coachx', 'Test Coach X', meta_role='coach')
+    coach_y = T.make_user('coachy', 'Test Coach Y', meta_role='coach')
+    athlete_a = T.make_user('athletea', 'Test Swimmer A')
+    athlete_b = T.make_user('athleteb', 'Test Swimmer B')
+    emails = [u['email'] for u in (coach, coach_y, athlete_a, athlete_b)]
+    ids = [u['id'] for u in (coach, coach_y, athlete_a, athlete_b)]
 
-    print('1. Accounts & signup roles')
-    athlete_a = make_user('athletea', 'Test Swimmer A')
-    athlete_b = make_user('athleteb', 'Test Swimmer B')
-    coach_x = make_user('coachx', 'Test Coach X', role='coach')
-    coach_y = make_user('coachy', 'Test Coach Y', role='coach')
-    admin = make_user('admin', 'Test Admin')
+    try:
+        print('1. Unapproved coach has no coach access')
+        st, rows = T.get(coach, 'user_roles', {'select': 'role,coach_status', 'user_id': f'eq.{coach["id"]}'})
+        T.check('coach signup starts pending', rows and rows[0]['coach_status'] == 'pending', rows)
+        st, inv = T.post(coach, 'coach_invitations', {
+            'coach_id': coach['id'], 'code': f'PEND{tag}'.upper(),
+            'expires_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 3 * 86400)),
+        })
+        T.check('pending coach cannot create invitations', st >= 400 or inv == [], inv)
+        st, rows = T.get(coach, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
+        T.check('pending coach reads no check-ins', st == 200 and rows == [], rows)
 
-    st, rows = get(coach_x, 'user_roles', {'select': 'role,coach_status', 'user_id': f'eq.{coach_x["id"]}'})
-    check('public signup requesting coach only creates a PENDING coach', st == 200 and rows and rows[0]['coach_status'] == 'pending', rows)
+        # Owner approval is covered in owner_rls_test; set the approved state via SQL here
+        T.sql(f"update public.user_roles set coach_status='approved', approved_at=now() where user_id in ('{coach['id']}','{coach_y['id']}')")
 
-    st, rows = get(athlete_a, 'user_roles', {'select': 'role,coach_status', 'user_id': f'eq.{athlete_a["id"]}'})
-    check('default signup role is athlete/none', rows and rows[0]['role'] == 'athlete' and rows[0]['coach_status'] == 'none')
-
-    st, rows = get(coach_x, 'coach_roster_profiles', {'select': 'id'})
-    check('pending coach roster view contains only their own profile', st == 200 and all(r['id'] == coach_x['id'] for r in rows), rows)
-
-    print('\n2. Approved vs unapproved coach')
-    # pending coach cannot create invitations or read any checks
-    st, inv = post(coach_x, 'coach_invitations', {'coach_id': coach_x['id'], 'code': f'PEND-{tag}', 'expires_at': '2030-01-01T00:00:00Z'})
-    check('pending coach cannot create invitation (RLS blocks insert)', st in (401, 403) or inv in ([], None), inv)
-    st, rows = get(coach_x, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
-    check('pending coach cannot read any morning_checks', st == 200 and rows == [], rows)
-
-    # promote admin via SQL (bootstrap step), then use admin RPC to approve coach X
-    sql(f"update public.user_roles set role='admin', coach_status='approved' where user_id='{admin['id']}'")
-    st, rows = get(admin, 'user_roles', {'select': 'role', 'user_id': f'eq.{admin["id"]}'})
-    check('admin bootstrap role is visible to itself', rows and rows[0]['role'] == 'admin')
-
-    st, res = rpc(coach_x, 'admin_set_coach_status', {'p_user': coach_y['id'], 'p_status': 'approved'})
-    check('non-admin cannot approve a coach (RPC rejects)', st >= 400, f'{st} {res}')
-
-    st, res = rpc(admin, 'user_roles', {})
-    st, rows = get(admin, 'user_roles', {'select': 'coach_status', 'user_id': f'eq.{coach_x["id"]}'})
-    check('coach remains pending before admin action', rows and rows[0]['coach_status'] == 'pending')
-    st, res = rpc(admin, 'admin_set_coach_status', {'p_user': coach_x['id'], 'p_status': 'approved'})
-    check('admin can approve coach X', st in (200, 204), f'{st} {res}')
-    st, res = rpc(admin, 'admin_set_coach_status', {'p_user': coach_y['id'], 'p_status': 'approved'})
-    check('admin can approve coach Y', st in (200, 204), f'{st} {res}')
-
-    st, rows = get(coach_x, 'coach_roster_profiles', {'select': 'id', 'id': f'eq.{athlete_a["id"]}'})
-    check('approved coach STILL cannot see a non-connected swimmer', st == 200 and rows == [], rows)
-
-    print('\n3. Athlete data creation (existing swimmer flow, untouched)')
-    checks_created = 0
-    for i in range(18, -1, -1):
-        day = iso(i)
-        row = {
-            'id': str(uuid.uuid4()), 'user_id': athlete_a['id'], 'date': day,
+        print('\n2. Athlete data creation (existing swimmer flow)')
+        created = 0
+        for i in range(10, 0, -1):
+            st, res = T.post(athlete_a, 'morning_checks', {
+                'id': str(uuid.uuid4()), 'user_id': athlete_a['id'], 'date': T.iso(i),
+                'sleep_time': '22:45', 'wake_time': '06:15', 'sleep_duration_min': 450,
+                'sleep_quality': 4, 'sleep_disturbance': 2, 'rhr': 52 if i % 2 == 0 else None,
+                'hrv': 70 if i % 3 == 0 else None, 'fatigue': 4, 'stress': 3, 'soreness': 5,
+                'mood': 6, 'motivation': 7, 'wellness': 6, 'notes': f'day {i}',
+            })
+            if st in (200, 201):
+                created += 1
+        T.check('athlete inserts own check-ins', created == 10, created)
+        st, res = T.post(athlete_a, 'training_sessions', {
+            'id': str(uuid.uuid4()), 'user_id': athlete_a['id'], 'date': T.iso(1), 'type': 'Pool',
+            'duration_min': 90, 'rpe': 7, 'distance_m': 4500, 'notes': 'test',
+        })
+        T.check('athlete inserts own training session', st in (200, 201), res)
+        st, rows = T.get(athlete_a, 'morning_checks', {'select': 'date', 'user_id': f'eq.{athlete_b["id"]}'})
+        T.check('swimmer B cannot read swimmer A check-ins', st == 200 and rows == [], rows)
+        st, res = T.post(athlete_a, 'morning_checks', {
+            'id': str(uuid.uuid4()), 'user_id': athlete_b['id'], 'date': T.iso(0),
             'sleep_time': '22:45', 'wake_time': '06:15', 'sleep_duration_min': 450,
-            'sleep_quality': 2 if i < 3 else 4, 'sleep_disturbance': 3 if i < 3 else 2,
-            'rhr': 52 if i % 2 == 0 else None, 'hrv': 70 if i % 3 == 0 else None,
-            'fatigue': 8 if i < 2 else 4, 'stress': 7 if i < 2 else 3, 'soreness': 5,
-            'mood': 6, 'motivation': 7, 'wellness': 6, 'notes': f'test note day {day}',
-        }
-        st, res = post(athlete_a, 'morning_checks', row)
-        if st in (200, 201):
-            checks_created += 1
-    check('athlete can insert own Morning Check-ins', checks_created == 19, str(checks_created))
-    st, res = post(athlete_a, 'training_sessions', {
-        'id': str(uuid.uuid4()), 'user_id': athlete_a['id'], 'date': iso(1), 'type': 'Pool',
-        'duration_min': 90, 'rpe': 7, 'distance_m': 4500, 'notes': 'test session',
-    })
-    check('athlete can insert own training session', st in (200, 201), res)
-    st, rows = get(athlete_a, 'morning_checks', {'select': 'date', 'user_id': f'eq.{athlete_b["id"]}'})
-    check('swimmer B cannot read swimmer A checks (own rows only)', st == 200 and rows == [], rows)
-    st, res = post(athlete_a, 'morning_checks', {**row, 'id': str(uuid.uuid4()), 'user_id': athlete_b['id']})
-    check('swimmer cannot insert a check-in for another swimmer', st >= 400, f'{st} {res}')
+            'sleep_quality': 4, 'sleep_disturbance': 2, 'fatigue': 4, 'stress': 3, 'soreness': 5,
+            'mood': 6, 'motivation': 7, 'wellness': 6,
+        })
+        T.check('swimmer cannot insert a check-in for someone else', st >= 400, f'{st} {res}')
 
-    print('\n4. Invitations (single-use, expiring, swimmer-approved)')
-    code = f'NGT{tag}'.upper()
-    st, inv = post(coach_x, 'coach_invitations', {'coach_id': coach_x['id'], 'code': code, 'label': 'RLS test', 'expires_at': '2030-01-01T00:00:00Z'})
-    check('approved coach creates invitation', st in (200, 201), inv)
-    code2 = f'EXP{tag}'.upper()
-    st, inv2 = post(coach_x, 'coach_invitations', {'coach_id': coach_x['id'], 'code': code2, 'label': 'expired', 'expires_at': '2020-01-01T00:00:00Z'})
-    check('approved coach creates a second (expired) invitation', st in (200, 201), inv2)
+        print('\n3. Invitations: swimmer-controlled, single-use, expiring')
+        code = f'NG{tag}GOOD'.upper()
+        exp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 3 * 86400))
+        st, inv = T.post(coach, 'coach_invitations', {'coach_id': coach['id'], 'code': code, 'label': 'RLS', 'expires_at': exp})
+        T.check('approved coach creates invitation', st in (200, 201), f'{st} {inv}')
+        expired_code = f'NG{tag}EXPD'.upper()
+        T.sql(
+            "insert into public.coach_invitations (coach_id, code, label, expires_at) "
+            f"values ('{coach['id']}', '{expired_code}', 'expired', now() + interval '1 day')"
+        )
+        T.sql(f"update public.coach_invitations set expires_at = now() - interval '1 day' where code = '{expired_code}'")
+        st, rows = T.get(athlete_a, 'coach_invitations', {'select': 'code'})
+        T.check('swimmer cannot browse invitations table', st == 200 and rows == [], rows)
+        st, rows = T.rpc(athlete_a, 'lookup_invitation', {'p_code': code})
+        T.check('swimmer sees coach name and expiry before approving', st == 200 and rows and rows[0]['status'] == 'valid' and rows[0]['coach_name'] == 'Test Coach X', rows)
+        st, rows = T.rpc(athlete_a, 'accept_invitation', {'p_code': expired_code})
+        T.check('expired invitation rejected', st >= 400, f'{st} {rows}')
+        st, res = T.rpc(coach, 'accept_invitation', {'p_code': code})
+        T.check('coach cannot accept own invitation', st >= 400, f'{st} {res}')
+        st, conn_id = T.rpc(athlete_a, 'accept_invitation', {'p_code': code})
+        T.check('swimmer accepts → connection created', st == 200 and isinstance(conn_id, str), f'{st} {conn_id}')
+        st, res = T.rpc(athlete_b, 'accept_invitation', {'p_code': code})
+        T.check('single-use: second swimmer cannot reuse code', st >= 400, f'{st} {res}')
 
-    st, rows = get(athlete_a, 'coach_invitations', {'select': 'code'})
-    check('swimmer cannot browse coach_invitations table directly', st == 200 and rows == [], rows)
+        print('\n4. Coach read scope is connection-based and read-only')
+        st, rows = T.get(coach, 'coach_roster_profiles', {'select': 'id,full_name', 'id': f'eq.{athlete_a["id"]}'})
+        T.check('connected swimmer appears in coach roster view', st == 200 and len(rows) == 1, rows)
+        st, rows = T.get(coach, 'coach_roster_profiles', {'select': 'id', 'id': f'eq.{athlete_b["id"]}'})
+        T.check('unrelated swimmer hidden from roster view', rows == [], rows)
+        st, rows = T.get(coach, 'morning_checks', {'select': 'date', 'user_id': f'eq.{athlete_a["id"]}'})
+        T.check('coach reads all real check-ins of connected swimmer', st == 200 and len(rows) == 10, f'{st} {len(rows) if isinstance(rows, list) else rows}')
+        st, rows = T.get(coach, 'training_sessions', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
+        T.check('coach reads connected swimmer sessions', st == 200 and len(rows) == 1, rows)
+        st, rows = T.get(coach, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_b["id"]}'})
+        T.check('coach cannot read unrelated swimmer', rows == [], rows)
+        st, res = T.patch(coach, 'morning_checks', {'user_id': f'eq.{athlete_a["id"]}'}, {'fatigue': 1})
+        st2, rows = T.get(athlete_a, 'morning_checks', {'select': 'fatigue', 'user_id': f'eq.{athlete_a["id"]}'})
+        T.check('coach cannot edit athlete check-ins', all(r['fatigue'] == 4 for r in rows), f'{st} {res}')
+        T.delete(coach, 'morning_checks', {'user_id': f'eq.{athlete_a["id"]}'})
+        st2, rows = T.get(athlete_a, 'morning_checks', {'select': 'id'})
+        T.check('coach cannot delete athlete check-ins', len(rows) == 10, len(rows))
+        st, rows = T.get(coach_y, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
+        T.check('different coach cannot read swimmer A', rows == [], rows)
+        st, rows = T.get(coach_y, 'coach_athletes', {'select': 'id', 'coach_id': f'eq.{coach["id"]}'})
+        T.check('other coach cannot read connections', rows == [], rows)
+        st, rows = T.get(coach_y, 'coach_invitations', {'select': 'code', 'coach_id': f'eq.{coach["id"]}'})
+        T.check('other coach cannot read invitations', rows == [], rows)
+        st, rows = T.get(coach, 'profiles', {'select': 'id,email', 'id': f'eq.{athlete_a["id"]}'})
+        T.check('coach cannot read profiles table directly (email private)', rows == [], rows)
+        st, rows = T.get(athlete_b, 'profiles', {'select': 'id', 'id': f'eq.{athlete_a["id"]}'})
+        T.check('swimmer B cannot read swimmer A profile', rows == [], rows)
+        st, rows = T.get(athlete_a, 'coach_roster_profiles', {'select': 'id'})
+        ids_seen = {r['id'] for r in rows} if isinstance(rows, list) else set()
+        T.check('roster view limited to self + connected coach', athlete_a['id'] in ids_seen and coach['id'] in ids_seen and athlete_b['id'] not in ids_seen and coach_y['id'] not in ids_seen, rows)
 
-    st, rows = rpc(athlete_a, 'lookup_invitation', {'p_code': code})
-    check('swimmer can look up code and see coach name + expiry', st == 200 and rows and rows[0]['status'] == 'valid' and rows[0]['coach_name'] == 'Test Coach X', rows)
+        print('\n5. Groups, notes, alerts, settings')
+        st, grp = T.post(coach, 'coach_groups', {'coach_id': coach['id'], 'name': 'Competitive'})
+        T.check('coach creates group', st in (200, 201) and grp, grp)
+        gid = grp[0]['id']
+        st, res = T.patch(coach_y, 'coach_groups', {'id': f'eq.{gid}'}, {'name': 'Hijacked'})
+        st2, rows = T.get(coach, 'coach_groups', {'select': 'name', 'id': f'eq.{gid}'})
+        T.check('other coach cannot rename group', rows and rows[0]['name'] == 'Competitive', res)
+        st, res = T.rpc(coach_y, 'set_athlete_group', {'p_connection': conn_id, 'p_group': gid})
+        T.check('other coach cannot assign group', st >= 400, f'{st} {res}')
+        st, res = T.rpc(coach, 'set_athlete_group', {'p_connection': conn_id, 'p_group': gid})
+        T.check('coach assigns group to own connected swimmer', st in (200, 204), f'{st} {res}')
+        st, rows = T.get(athlete_a, 'coach_groups', {'select': 'name'})
+        T.check('swimmer sees only own group', st == 200 and len(rows) == 1 and rows[0]['name'] == 'Competitive', rows)
+        st, rows = T.get(athlete_b, 'coach_groups', {'select': 'id'})
+        T.check('unrelated swimmer sees no groups', rows == [], rows)
 
-    st, rows = rpc(athlete_a, 'accept_invitation', {'p_code': code2})
-    check('expired invitation cannot be accepted', st >= 400, f'{st} {rows}')
+        st, note = T.post(coach, 'coach_notes', {'coach_id': coach['id'], 'athlete_id': athlete_a['id'], 'title': 'Private', 'body': 'coach only'})
+        T.check('coach saves private note', st in (200, 201), note)
+        st, rows = T.get(coach_y, 'coach_notes', {'select': 'id'})
+        T.check('other coach cannot read note', rows == [], rows)
+        st, rows = T.get(athlete_a, 'coach_notes', {'select': 'id'})
+        T.check('athlete cannot read coach notes', rows == [], rows)
+        st, res = T.post(coach, 'coach_notes', {'coach_id': coach['id'], 'athlete_id': athlete_b['id'], 'title': 'x', 'body': 'x'})
+        T.check('coach cannot note a non-connected swimmer', st >= 400, f'{st} {res}')
 
-    st, res = rpc(coach_x, 'accept_invitation', {'p_code': code})
-    check('coach cannot accept own invitation', st >= 400, f'{st} {res}')
+        key = f'readiness_drop:{athlete_a["id"]}:{T.iso(0)}'
+        st, res = T.post(coach, 'alert_reviews', {'coach_id': coach['id'], 'athlete_id': athlete_a['id'], 'alert_key': key, 'rule': 'readiness_drop', 'summary': 'test', 'detected_at': T.iso(0)})
+        T.check('coach records alert review', st in (200, 201), res)
+        T.delete(coach, 'alert_reviews', {'alert_key': f'eq.{key}'})
+        st, rows = T.get(coach, 'alert_reviews', {'select': 'id', 'alert_key': f'eq.{key}'})
+        T.check('alert reviews cannot be deleted', rows and len(rows) == 1, rows)
+        st, rows = T.get(coach_y, 'alert_reviews', {'select': 'id'})
+        T.check('other coach cannot read alert reviews', rows == [], rows)
 
-    st, conn_id = rpc(athlete_a, 'accept_invitation', {'p_code': code})
-    check('swimmer accepts invitation → connection id', st == 200 and isinstance(conn_id, str), f'{st} {conn_id}')
+        st, res = T.post(coach, 'coach_settings', {'coach_id': coach['id'], 'alert_config': {'readinessDrop': 10}}, prefer='resolution=merge-duplicates,return=representation')
+        T.check('coach saves alert settings', st in (200, 201), res)
+        st, rows = T.get(coach, 'coach_settings', {'select': 'alert_config'})
+        T.check('coach reads own alert settings', rows and rows[0]['alert_config'].get('readinessDrop') == 10, rows)
 
-    st, res = rpc(athlete_b, 'accept_invitation', {'p_code': code})
-    check('single-use: second swimmer cannot reuse the code', st >= 400, f'{st} {res}')
+        print('\n6. Revocation is immediate')
+        st, res = T.rpc(coach, 'revoke_connection', {'p_connection': conn_id})
+        T.check('coach revokes connection', st in (200, 204), f'{st} {res}')
+        st, rows = T.get(coach, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
+        T.check('after revoke, coach reads zero check-ins', rows == [], rows)
+        st, rows = T.get(coach, 'training_sessions', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
+        T.check('after revoke, coach reads zero sessions', rows == [], rows)
+        st, rows = T.get(coach, 'coach_roster_profiles', {'select': 'id', 'id': f'eq.{athlete_a["id"]}'})
+        T.check('after revoke, swimmer hidden from roster view', rows == [], rows)
+        st, rows = T.get(athlete_a, 'coach_groups', {'select': 'id'})
+        T.check('after revoke, swimmer no longer sees group', rows == [], rows)
 
-    st, rows = get(athlete_a, 'coach_athletes', {'select': 'id,status,coach_id', 'coach_id': f'eq.{coach_x["id"]}'})
-    check('swimmer sees the connection they approved', st == 200 and any(r['status'] == 'active' for r in rows), rows)
+        code2 = f'NG{tag}AGIN'.upper()
+        T.post(coach, 'coach_invitations', {'coach_id': coach['id'], 'code': code2, 'label': 'second', 'expires_at': exp})
+        st, conn2 = T.rpc(athlete_a, 'accept_invitation', {'p_code': code2})
+        st, rows = T.get(coach, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
+        T.check('fresh approval restores access', len(rows) == 10, len(rows))
+        st, list_conn = T.get(athlete_a, 'coach_athletes', {'select': 'id', 'coach_id': f'eq.{coach["id"]}', 'status': 'eq.active'})
+        active_id = list_conn[0]['id']
+        st, res = T.rpc(athlete_a, 'revoke_connection', {'p_connection': active_id})
+        T.check('swimmer disconnects from coach', st in (200, 204), f'{st} {res}')
+        st, rows = T.get(coach, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
+        T.check('after swimmer disconnect, coach reads zero check-ins', rows == [], rows)
+        st, res = T.rpc(coach_y, 'revoke_connection', {'p_connection': active_id})
+        T.check('unrelated coach cannot revoke someone else’s connection', st >= 400, f'{st} {res}')
 
-    st, rows = get(coach_x, 'coach_roster_profiles', {'select': 'id,full_name,email' if False else 'id,full_name', 'id': f'eq.{athlete_a["id"]}'})
-    check('connected coach now sees swimmer in roster view', st == 200 and len(rows) == 1 and rows[0]['full_name'] == 'Test Swimmer A', rows)
-    st, rows = get(coach_x, 'coach_roster_profiles', {'select': 'id', 'id': f'eq.{athlete_b["id"]}'})
-    check('connected coach still cannot see unrelated swimmer B', rows == [], rows)
+        print('\n7. Audit + anon')
+        rows = T.sql_rows(f"select action from public.audit_log where actor_id = '{athlete_a['id']}' or target_id = '{conn_id}' or target_id = '{active_id}'")
+        actions = {r['action'] for r in rows}
+        T.check('connection accept/decline/revoke events recorded', {'connection.accepted', 'connection.revoked'} <= actions, actions)
+        st, rows = T.get(athlete_a, 'audit_log', {'select': 'actor_id'})
+        T.check('swimmer cannot read others’ audit rows', isinstance(rows, list) and all(r['actor_id'] == athlete_a['id'] for r in rows), rows)
+        st, rows = T.req('GET', '/rest/v1/morning_checks', token=None, params={'select': 'id'})
+        T.check('anon cannot read morning_checks', st in (401, 403) or rows == [], st)
+        st, rows = T.req('GET', '/rest/v1/coach_roster_profiles', token=None, params={'select': 'id'})
+        T.check('anon cannot read roster view', st in (401, 403) or rows == [], st)
 
-    print('\n5. Coach read access is scoped & read-only')
-    st, rows = get(coach_x, 'morning_checks', {'select': 'date,sleep_quality,rhr,notes', 'user_id': f'eq.{athlete_a["id"]}', 'order': 'date.asc'})
-    check('coach reads all real check-ins of connected swimmer', st == 200 and len(rows) == 19, f'{st} {len(rows) if isinstance(rows, list) else rows}')
-    st, rows = get(coach_x, 'training_sessions', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
-    check('coach reads connected swimmer sessions', st == 200 and len(rows) == 1, rows)
-    st, rows = get(coach_x, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_b["id"]}'})
-    check('coach cannot read unrelated swimmer B check-ins', st == 200 and rows == [], rows)
-
-    st, rows = patch(coach_x, 'morning_checks', {'user_id': f'eq.{athlete_a["id"]}'}, {'fatigue': 1, 'notes': 'tampered'})
-    rows = rows if isinstance(rows, list) else []
-    check('coach CANNOT edit athlete check-ins (update returns no rows)', st in (200, 204) and rows == [], f'{st} {rows}')
-    st, rows = delete(coach_x, 'morning_checks', {'user_id': f'eq.{athlete_a["id"]}'})
-    st2, still = get(athlete_a, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
-    check('coach CANNOT delete athlete check-ins', len(still) == 19, len(still))
-
-    st, rows = get(coach_y, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
-    check('a different approved coach cannot read swimmer A', rows == [], rows)
-    st, rows = get(coach_y, 'coach_athletes', {'select': 'id', 'coach_id': f'eq.{coach_x["id"]}'})
-    check('coach Y cannot read coach X connections', rows == [], rows)
-    st, rows = get(coach_y, 'coach_invitations', {'select': 'code', 'coach_id': f'eq.{coach_x["id"]}'})
-    check('coach Y cannot read coach X invitations', rows == [], rows)
-
-    st, rows = get(athlete_a, 'coach_roster_profiles', {'select': 'id,full_name'})
-    ids = {r['id'] for r in rows} if isinstance(rows, list) else set()
-    check('swimmer roster view includes self and connected coach only', athlete_a['id'] in ids and coach_x['id'] in ids and athlete_b['id'] not in ids and coach_y['id'] not in ids, rows)
-
-    print('\n6. Groups, assignment, notes, alerts, settings')
-    st, grp = post(coach_x, 'coach_groups', {'coach_id': coach_x['id'], 'name': 'Competitive'})
-    check('coach creates a group', st in (200, 201) and isinstance(grp, list) and grp, grp)
-    gid = grp[0]['id'] if isinstance(grp, list) and grp else None
-
-    st, res = patch(coach_y, 'coach_groups', {'id': f'eq.{gid}'}, {'name': 'Hijacked'})
-    check('other coach cannot rename group', st in (200, 204) and (res == [] or res is None), f'{st} {res}')
-    st, res = rpc(coach_y, 'set_athlete_group', {'p_connection': conn_id, 'p_group': gid})
-    check('other coach cannot assign swimmer to coach X group', st >= 400, f'{st} {res}')
-    st, res = rpc(coach_x, 'set_athlete_group', {'p_connection': conn_id, 'p_group': gid})
-    check('coach X assigns swimmer to own group', st in (200, 204), f'{st} {res}')
-    st, rows = get(coach_x, 'coach_athletes', {'select': 'group_id', 'id': f'eq.{conn_id}'})
-    check('group assignment persisted on connection', rows and rows[0]['group_id'] == gid, rows)
-    st, rows = get(athlete_a, 'coach_groups', {'select': 'id,name'})
-    check('swimmer sees only their own group name (not other groups)', st == 200 and len(rows) == 1 and rows[0]['name'] == 'Competitive', rows)
-    st, rows = get(athlete_b, 'coach_groups', {'select': 'id'})
-    check('unrelated swimmer B sees no groups', rows == [], rows)
-
-    st, note = post(coach_x, 'coach_notes', {'coach_id': coach_x['id'], 'athlete_id': athlete_a['id'], 'title': 'Private note', 'body': 'coach only'})
-    check('coach saves a private note on connected swimmer', st in (200, 201), note)
-    st, rows = get(coach_y, 'coach_notes', {'select': 'id'})
-    check('other coach cannot read the note', rows == [], rows)
-    st, rows = get(athlete_a, 'coach_notes', {'select': 'id'})
-    check('athlete cannot read coach notes', rows == [], rows)
-    st, rows = get(admin, 'coach_notes', {'select': 'title'})
-    check('administrator can read notes for support', st == 200 and len(rows) >= 1, rows)
-    st, note2 = post(coach_x, 'coach_notes', {'coach_id': coach_x['id'], 'athlete_id': athlete_b['id'], 'title': 'Not connected', 'body': 'x'})
-    check('coach cannot write a note on a non-connected swimmer', st >= 400, f'{st} {note2}')
-
-    st, rows = post(coach_x, 'alert_reviews', {'coach_id': coach_x['id'], 'athlete_id': athlete_a['id'], 'alert_key': f'readiness_drop:{athlete_a["id"]}:{iso(0)}', 'rule': 'readiness_drop', 'summary': 'test', 'detected_at': iso(0)})
-    check('coach records an alert review', st in (200, 201), rows)
-    st, rows = delete(coach_x, 'alert_reviews', {'alert_key': f'eq.readiness_drop:{athlete_a["id"]}:{iso(0)}'})
-    st2, rows = get(coach_x, 'alert_reviews', {'select': 'id', 'alert_key': f'eq.readiness_drop:{athlete_a["id"]}:{iso(0)}'})
-    check('alert reviews cannot be deleted (history preserved)', rows and len(rows) == 1, rows)
-    st, rows = get(coach_y, 'alert_reviews', {'select': 'id'})
-    check('other coach cannot read coach X alert reviews', rows == [], rows)
-
-    st, rows = post(coach_x, 'coach_settings', {'coach_id': coach_x['id'], 'alert_config': {'readinessDrop': 10}}, prefer='resolution=merge-duplicates,return=representation')
-    check('coach saves alert settings', st in (200, 201), rows)
-    st, rows = get(coach_x, 'coach_settings', {'select': 'alert_config'})
-    check('coach reads own alert settings', rows and rows[0]['alert_config'].get('readinessDrop') == 10, rows)
-
-    print('\n7. Profile privacy & admin')
-    st, rows = get(coach_x, 'profiles', {'select': 'id,email', 'id': f'eq.{athlete_a["id"]}'})
-    check('coach cannot read athlete profiles table (email stays private; uses roster view)', rows == [], rows)
-    st, rows = get(athlete_b, 'profiles', {'select': 'id', 'id': f'eq.{athlete_a["id"]}'})
-    check('swimmer B cannot read swimmer A profile', rows == [], rows)
-    st, rows = get(admin, 'profiles', {'select': 'email', 'id': f'eq.{athlete_a["id"]}'})
-    check('admin can read profiles (verification)', st == 200 and len(rows) == 1, rows)
-
-    st, rows = get(coach_x, 'user_roles', {'select': 'role'})
-    check('coach cannot read other users roles table directly', st == 200 and all(r for r in rows) and len(rows) <= 1, rows)
-    st, res = patch(coach_x, 'user_roles', {'user_id': f'eq.{coach_x["id"]}'}, {'role': 'admin', 'coach_status': 'approved'})
-    check('coach cannot self-promote to admin', st in (200, 204) and (res == [] or res is None), f'{st} {res}')
-    st, rows = get(coach_x, 'user_roles', {'select': 'role', 'user_id': f'eq.{coach_x["id"]}'})
-    check('coach role is still coach after self-promotion attempt', rows and rows[0]['role'] == 'coach', rows)
-
-    print('\n8. Revocation removes access immediately')
-    st, res = rpc(coach_x, 'revoke_connection', {'p_connection': conn_id})
-    check('coach revokes connection', st in (200, 204), f'{st} {res}')
-    st, rows = get(coach_x, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
-    check('after revoke, coach reads ZERO check-ins', rows == [], rows)
-    st, rows = get(coach_x, 'coach_roster_profiles', {'select': 'id', 'id': f'eq.{athlete_a["id"]}'})
-    check('after revoke, swimmer disappears from roster view', rows == [], rows)
-    st, rows = get(coach_x, 'training_sessions', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
-    check('after revoke, coach reads ZERO training sessions', rows == [], rows)
-    st, rows = get(athlete_a, 'coach_groups', {'select': 'id'})
-    check('after revoke, swimmer no longer sees coach group', rows == [], rows)
-
-    print('\n9. Swimmer can disconnect by themselves')
-    code3 = f'NGU{tag}'.upper()
-    post(coach_x, 'coach_invitations', {'coach_id': coach_x['id'], 'code': code3, 'label': 'second', 'expires_at': '2030-01-01T00:00:00Z'})
-    st, conn2 = rpc(athlete_a, 'accept_invitation', {'p_code': code3})
-    st, cid = rpc(athlete_a, 'accept_invitation', {'p_code': code3})
-    st, rows = get(coach_x, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
-    check('coach regains access after a fresh swimmer approval', len(rows) == 19, len(rows))
-    st, list_conn = get(athlete_a, 'coach_athletes', {'select': 'id,status', 'coach_id': f'eq.{coach_x["id"]}', 'status': 'eq.active'})
-    active_id = list_conn[0]['id']
-    st, res = rpc(athlete_a, 'revoke_connection', {'p_connection': active_id})
-    check('swimmer disconnects from coach', st in (200, 204), f'{st} {res}')
-    st, rows = get(coach_x, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
-    check('after swimmer disconnect, coach reads ZERO check-ins', rows == [], rows)
-
-    st, res = rpc(coach_y, 'revoke_connection', {'p_connection': active_id})
-    check('unrelated coach cannot revoke someone else’s connection', st >= 400, f'{st} {res}')
-
-    print('\n10. Audit log')
-    st, rows = get(admin, 'audit_log', {'select': 'action', 'order': 'created_at.desc', 'limit': '100'})
-    actions = {r['action'] for r in rows} if isinstance(rows, list) else set()
-    check('audit log records connection accept + revoke + approval events', {'connection.accepted', 'connection.revoked', 'admin.coach_status'} <= actions, actions)
-    st, rows = get(athlete_a, 'audit_log', {'select': 'actor_id'})
-    check('swimmer cannot read other users audit entries', isinstance(rows, list) and all(r.get('actor_id') == athlete_a['id'] for r in rows), rows)
-
-    print('\n11. Admin-only RPC guard')
-    st, res = rpc(coach_x, 'admin_set_role', {'p_user': athlete_a['id'], 'p_role': 'admin'})
-    check('coach cannot call admin_set_role', st >= 400, f'{st} {res}')
-    st, res = rpc(admin, 'admin_set_coach_status', {'p_user': coach_y['id'], 'p_status': 'rejected'})
-    st2, rows = get(coach_y, 'morning_checks', {'select': 'id', 'user_id': f'eq.{athlete_a["id"]}'})
-    check('rejected coach has no data access', rows == [], rows)
-
-    print('\n12. Requirements from spec: unauthenticated access is denied')
-    status, data = req('GET', '/rest/v1/morning_checks', token=None, params={'select': 'id'})
-    check('anon cannot read morning_checks', status in (401, 403) or data == [], f'{status}')
-    status, data = req('GET', '/rest/v1/coach_roster_profiles', token=None, params={'select': 'id'})
-    check('anon cannot read coach roster view', status in (401, 403) or data == [], f'{status}')
-
-    print(f'\nRESULT: {len(PASSED)} passed, {len(FAILED)} failed')
-    if FAILED:
-        print('FAILED:')
-        for f in FAILED:
-            print('  -', f)
-
-    if not keep:
-        emails = [u['email'] for u in (athlete_a, athlete_b, coach_x, coach_y, admin)]
-        in_list = ','.join("'" + e + "'" for e in emails)
-        sql(f"delete from auth.users where email in ({in_list})")
+        print(f'\nRESULT: {len(T.PASSED)} passed, {len(T.FAILED)} failed')
+        if T.FAILED:
+            print('FAILED:', T.FAILED)
+        return 0 if not T.FAILED else 1
+    finally:
+        in_emails = ','.join("'" + e + "'" for e in emails)
+        in_ids = ','.join("'" + i + "'" for i in ids)
+        T.sql(f"delete from public.audit_log where actor_email like 'ng-test-%' or actor_id in ({in_ids}) or target_id in ({in_ids})")
+        T.sql(f"delete from auth.users where email in ({in_emails})")
         print('Cleaned up test accounts.')
-    else:
-        print('Kept accounts:', [u['email'] for u in (athlete_a, athlete_b, coach_x, coach_y, admin)])
-    return 0 if not FAILED else 1
 
 
 if __name__ == '__main__':

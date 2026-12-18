@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CoachActions, CoachDataset } from '../../lib/coachTypes';
 import type { InvitationRow } from '../../lib/coachCloud';
 import { IconCopy, IconCheck, IconPlus } from '../../components/icons';
+import { getPlatformSettings, DEFAULT_PLATFORM_SETTINGS } from '../../lib/roles';
 
 type InviteStatus = 'active' | 'used' | 'declined' | 'expired' | 'revoked';
 
@@ -23,7 +24,7 @@ function expiryText(iso: string): string {
 }
 
 export function shareLink(code: string): string {
-  return `${window.location.origin}${window.location.pathname}#/coach?invite=${encodeURIComponent(code)}`;
+  return `${window.location.origin}${window.location.pathname}#/connect?invite=${encodeURIComponent(code)}`;
 }
 
 export function Invitations({
@@ -38,6 +39,20 @@ export function Invitations({
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [latest, setLatest] = useState<InvitationRow | null>(null);
+  const [maxDays, setMaxDays] = useState(DEFAULT_PLATFORM_SETTINGS.invitation_max_days);
+  const dayOptions = [1, 3, 7, 14, 30, 60, 90].filter((d) => d <= maxDays);
+
+  useEffect(() => {
+    let alive = true;
+    getPlatformSettings().then((s) => {
+      if (!alive) return;
+      setMaxDays(s.invitation_max_days);
+      setDays((d) => Math.min(d, s.invitation_max_days));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const sorted = useMemo(() => [...data.invitations].sort((a, b) => b.created_at.localeCompare(a.created_at)), [data.invitations]);
   const active = sorted.filter((i) => inviteStatus(i) === 'active');
@@ -90,7 +105,10 @@ export function Invitations({
         <div className="c-panel-head">
           <div>
             <h2>Generate an invitation</h2>
-            <div className="sub">Share the code or link with one swimmer — it stops working as soon as they accept</div>
+            <div className="sub">
+              Share the code or link with one swimmer — it stops working as soon as they accept. Maximum validity is{' '}
+              {maxDays} day{maxDays === 1 ? '' : 's'} (set by the Owner).
+            </div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -112,11 +130,11 @@ export function Invitations({
               Expires after
             </label>
             <select id="inv-days" className="c-select" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              <option value={1}>1 day</option>
-              <option value={3}>3 days</option>
-              <option value={7}>7 days</option>
-              <option value={14}>14 days</option>
-              <option value={30}>30 days</option>
+              {dayOptions.map((d) => (
+                <option key={d} value={d}>
+                  {d} day{d === 1 ? '' : 's'}
+                </option>
+              ))}
             </select>
           </div>
           <button className="btn btn-primary" type="button" onClick={generate} disabled={busy}>

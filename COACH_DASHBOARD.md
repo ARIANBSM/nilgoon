@@ -1,5 +1,11 @@
 # NILGOON — Coach Dashboard
 
+> **Role-model update:** role administration (including approving coaches and assigning
+> Athlete/Coach/Admin roles) is now exclusive to the verified **Owner Control Panel** — see
+> [`OWNER_CONTROL.md`](OWNER_CONTROL.md). Coach accounts no longer have an Admin/approval page, and
+> Admin accounts are read-only. Where this document mentions “admin” administration, the Owner
+> panel (`#/owner/*`) is the current mechanism.
+
 A real, database-backed coach workspace on top of the existing NILGOON swimmer app. Coaches see only
 swimmers who have explicitly approved a connection, and they see the **actual** Morning Check-ins and
 the **actual** NILGOON Readiness Scores — the same rows and the same scoring engine the swimmer uses.
@@ -11,7 +17,7 @@ Nothing is simulated, and there is no separate demo dataset.
 
 | Area | What it does |
 |---|---|
-| Roles | `athlete`, `coach`, `admin` in `user_roles`. Signing up as “Coach” only *requests* coach access (`coach_status = pending`); an admin must approve it. The role can never be set by the user themselves. |
+| Roles | `athlete`, `coach`, `admin`, `owner` in `user_roles`. Signing up as “Coach” only *requests* coach access (`coach_status = pending`); only the verified Owner can approve it or assign roles (see [`OWNER_CONTROL.md`](OWNER_CONTROL.md)). The role can never be set by the user themselves. |
 | Connections | Single-use, expiring invitation codes. The swimmer looks up the code, sees **who** is asking and **what** would be shared, then explicitly approves or declines. Either side can revoke; access ends on the next request. |
 | Overview | Six team stats (connected, active today, check-ins today, missing, average readiness with contributor count, needs attention), a priority-sorted card grid with status colour (green/yellow/red/gray), and a 14-day team readiness chart. |
 | My Swimmers | Search, status/group/date/score filters, sortable columns, CSV export of the filtered set. |
@@ -19,9 +25,9 @@ Nothing is simulated, and there is no separate demo dataset.
 | Attention Required | Six documented, configurable monitoring rules evaluated per swimmer against their own history. Each alert shows metric, previous comparison value, latest value, detection date and swimmer; “mark reviewed” is append-only (history is kept). |
 | Analytics | Team readiness trend, average sleep quality / duration, fatigue, stress, daily completion rate, weekly rollup and aggregate group comparison. Every average shows its contributor count. |
 | Training Groups | Create / rename / delete groups, assign or remove connected swimmers, per-group aggregate statistics. Group membership is not visible to other athletes. |
-| Notes | Private per-swimmer notes (title, body, created, updated). Readable only by their author; admins can read for support. Athletes never see them. |
+| Notes | Private per-swimmer notes (title, body, created, updated). Readable only by their author; the Owner can read for support. Athletes never see them. |
 | Settings | Alert thresholds with documentation, account/role info, privacy notes, personal audit trail. |
-| Admin | Pending coach requests with approve/reject, full account directory with role change, audit log. |
+| Owner Control Panel | Separate `#/owner/*` workspace: user/role/coach/admin management, audit logs, platform settings — see [`OWNER_CONTROL.md`](OWNER_CONTROL.md). |
 | Exports | CSV (swimmer check-ins with selectable metrics, team roster, team daily aggregates) and printable HTML reports. Every export records the period and coverage. |
 
 ### UX research inputs
@@ -76,8 +82,9 @@ src/coach.css                 coach design system additions
 ```
 
 Routes: `#/coach/overview`, `/coach/swimmers`, `/coach/swimmers/<athleteId>`, `/coach/attention`,
-`/coach/analytics`, `/coach/groups`, `/coach/invitations`, `/coach/notes`, `/coach/settings`,
-`/coach/admin`. The swimmer-side connection page stays at `#/coach` (with optional `?invite=CODE`).
+`/coach/analytics`, `/coach/groups`, `/coach/invitations`, `/coach/notes`, `/coach/settings`.
+Coach accounts are administered by the Owner at `#/owner/*`. The swimmer-side connection page is
+`#/connect` (optional `?invite=CODE`), reached from Profile — not a public tab.
 
 ---
 
@@ -118,8 +125,8 @@ outside the repo.
 | RPC | Who | What it enforces |
 |---|---|---|
 | `request_coach_role()` | signed-in user | sets role = coach, status = pending (never approved) |
-| `admin_set_coach_status(user, status)` | admin only | approve / reject / reset, writes audit row |
-| `admin_set_role(user, role)` | admin only | role change (cannot remove own admin), writes audit row |
+| `owner_set_user_role(user, role)` | Owner only | athlete / coach / admin assignment, approve pending coach, audit row |
+| `owner_set_account_status(user, status)` | Owner only | suspend / restore, audit row |
 | `lookup_invitation(code)` | signed-in user | returns coach name, club, expiry, status — no other data |
 | `accept_invitation(code)` | signed-in user | row-locked; rejects used/declined/revoked/expired/own/unapproved-coach; inserts connection; burns code; audit |
 | `decline_invitation(code)` | signed-in user | marks declined |
@@ -138,18 +145,11 @@ Invitation codes are generated client-side from a 32-character unambiguous alpha
 
 ---
 
-## 4. Bootstrap the first administrator
+## 4. Owner bootstrap
 
-The first admin must be created by the project owner in SQL (no UI can do this by design):
-
-```sql
-update public.user_roles
-   set role = 'admin', coach_status = 'approved', approved_at = now()
- where user_id = (select id from auth.users where email = 'you@example.com');
-```
-
-After that, everything else (approving coaches, changing roles) happens in **Coach dashboard →
-Admin & approvals**.
+Role administration and the Owner account are managed through the Owner Control Panel and its
+trusted server-side bootstrap — see [`OWNER_CONTROL.md`](OWNER_CONTROL.md) §2. The former
+coach-workspace “Admin & Approvals” page and its `admin_set_*` RPCs were removed.
 
 ---
 
@@ -194,8 +194,9 @@ injury-risk predictions or a statement that an athlete is safe to train.
 
 | Suite | Command | Result |
 |---|---|---|
-| Pure logic unit tests (alert rules, summaries, gaps, aggregates, CSV, routes) | `node scripts/coach_unit_test.mjs` | 26 passed, 0 failed |
-| Live database authorisation tests (real JWTs + anon key against the Supabase project) | `python3 scripts/coach_rls_test.py` | 73 passed, 0 failed |
+| Pure logic unit tests (alert rules, summaries, gaps, aggregates, CSV, routes, nav) | `node scripts/coach_unit_test.mjs` | 28 passed, 0 failed |
+| Owner/role/suspension/audit/security tests (live) | `python3 scripts/owner_rls_test.py` | 88 passed, 0 failed |
+| Coach workflow authorisation tests (live) | `python3 scripts/coach_rls_test.py` | 55 passed, 0 failed |
 | Type check + production build | `npm run build` (`tsc -b && vite build`) | clean |
 | Lint | `npm run lint` | warnings only (style rules) |
 | Browser walkthrough (Playwright/Chromium against the production build) | manual script | verified: coach login, swimmer invite + accept, real check-ins visible, 0-data swimmer, alerts, mark reviewed, group assign, note create/edit, settings save, CSV download, print report, admin approval, pending-coach gate, mobile layouts, light/dark, athlete app regression |
@@ -243,7 +244,7 @@ npm run build
 
 ## 10. Limitations & notes
 
-- **Email choice.** Coach verification is an admin approval step; there is no automated identity
+- **Email choice.** Coach verification is an Owner approval step; there is no automated identity
   check. Verify coaches through your own process (club affiliation etc.) before approving.
 - **Data fetched on load.** The coach dashboard loads all check-ins/sessions for connected swimmers
   (paginated, 1000 rows per request). Fine for club-sized squads (tens of swimmers / years of data).

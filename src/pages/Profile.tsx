@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import type { NilgoonData, Profile, Stroke, Level, Settings } from '../lib/types';
 import { round, computeBaseline, todayISO, mean } from '../lib/utils';
 import { Card, CardHead, Empty, Bar } from '../components/ui';
-import { IconDownload, IconTrash, IconInfo, IconBook, IconSun, IconMoon } from '../components/icons';
+import { IconDownload, IconTrash, IconInfo, IconBook, IconSun, IconMoon, IconUsers } from '../components/icons';
+import type { Route } from '../lib/nav';
 import { LegalModal } from '../components/LegalModal';
 import { checksCsv, sessionsCsv, fullBackupJson, download, stamp } from '../lib/export';
 import { loadData, fillLastDays } from '../lib/storage';
@@ -29,7 +30,7 @@ export function ProfilePage({
   onEraseAll: () => void;
   onToast: (t: string) => void;
   onReplaceData: (next: NilgoonData) => void;
-  onNavigate?: (route: 'methodology') => void;
+  onNavigate?: (route: Route) => void;
   onSettingsChange?: (patch: Partial<Settings>) => void;
   accountEmail?: string;
   accountCreatedAt?: string;
@@ -502,6 +503,17 @@ export function ProfilePage({
               Add 14 days
             </button>
           </div>
+        </Card>
+
+        <Card>
+          <CardHead title="Coach connection" sub="Share your check-ins with a coach — only with your approval" />
+          <p style={{ fontSize: 13, color: 'var(--text-soft)', lineHeight: 1.55, marginBottom: 12 }}>
+            A coach can only see your data after you enter their invitation code and approve the connection. You can
+            review what is shared and disconnect at any time.
+          </p>
+          <button className="btn btn-ghost" style={{ width: '100%' }} onClick={() => onNavigate?.('connect')}>
+            <IconUsers size={15} /> Open coach connection
+          </button>
         </Card>
 
         <Card className="only-mobile">

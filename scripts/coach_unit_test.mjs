@@ -8,7 +8,7 @@ const OUT = `${process.cwd()}/node_modules/.tmp/ngunit`;
 rmSync(OUT, { recursive: true, force: true });
 execSync(
   `./node_modules/.bin/tsc --ignoreConfig --outDir ${OUT} --module commonjs --target es2022 --skipLibCheck --moduleResolution bundler --jsx react-jsx --esModuleInterop --jsxImportSource react ` +
-    `src/lib/coachInsights.ts src/lib/coachReports.ts src/lib/coachNav.ts`,
+    `src/lib/coachInsights.ts src/lib/coachReports.ts src/lib/coachNav.ts src/lib/ownerNav.ts src/lib/nav.ts`,
   { stdio: 'inherit' },
 );
 const require = createRequire(import.meta.url);
@@ -374,6 +374,42 @@ t('coach hash parsing', () => {
   assert.equal(nav.parseCoachHash('#/coach'), null); // swimmer-side Coach connect page
   assert.equal(nav.parseCoachHash('#/coach?invite=ABCDE-FGHIJ'), null);
   assert.equal(nav.coachHash('athlete', 'id-1'), '/coach/swimmers/id-1');
+});
+
+t('owner routes are a separate, non-tab namespace', () => {
+  const owner = require(`${OUT}/lib/ownerNav.js`);
+  assert.deepEqual(owner.parseOwnerHash('#/owner/overview'), { page: 'overview' });
+  assert.deepEqual(owner.parseOwnerHash('#/owner/users'), { page: 'users' });
+  assert.deepEqual(owner.parseOwnerHash('#/owner/roles'), { page: 'roles' });
+  assert.deepEqual(owner.parseOwnerHash('#/owner/coaches'), { page: 'coaches' });
+  assert.deepEqual(owner.parseOwnerHash('#/owner/admins'), { page: 'admins' });
+  assert.deepEqual(owner.parseOwnerHash('#/owner/audit'), { page: 'audit' });
+  assert.deepEqual(owner.parseOwnerHash('#/owner/settings'), { page: 'settings' });
+  assert.deepEqual(owner.parseOwnerHash('#/owner'), { page: 'overview' });
+  assert.deepEqual(owner.parseOwnerHash('#/owner/unknown'), { page: 'overview' });
+  assert.equal(owner.parseOwnerHash('#/dashboard'), null);
+  assert.equal(owner.parseOwnerHash('#/coach/overview'), null);
+  assert.equal(owner.hash === undefined ? owner.ownerHash('audit') : owner.ownerHash('audit'), '/owner/audit');
+});
+
+t('role-based swimmer navigation hides coach/admin entries from athletes', () => {
+  const nav = require(`${OUT}/lib/nav.js`);
+  const keys = (list) => list.map((n) => n.key);
+  const athleteNav = nav.navFor(false);
+  assert.ok(keys(athleteNav).includes('dashboard'));
+  assert.ok(!keys(athleteNav).includes('coach'));
+  assert.ok(!keys(athleteNav).includes('owner'));
+  assert.ok(!keys(athleteNav).includes('admin'));
+  assert.ok(!keys(nav.NAV).includes('connect')); // coach-connection page is not a public tab
+  const adminNav = nav.navFor(true);
+  assert.ok(keys(adminNav).includes('admin'));
+  assert.ok(!keys(adminNav).includes('owner'));
+  assert.equal(nav.routeFromHash('#/connect?invite=ABC'), 'connect');
+  assert.equal(nav.routeFromHash('#/coach'), null);
+  assert.equal(nav.routeFromHash('#/coach/overview'), null);
+  assert.equal(nav.routeFromHash('#/admin'), 'admin');
+  assert.equal(nav.routeFromHash('#/owner'), null);
+  assert.equal(nav.routeFromHash('#/dashboard'), 'dashboard');
 });
 
 t('scoring engine untouched — boundary checks still hold', () => {

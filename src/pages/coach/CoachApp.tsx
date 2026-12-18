@@ -44,7 +44,6 @@ import { Groups } from './Groups';
 import { Invitations } from './Invitations';
 import { Notes } from './Notes';
 import { Settings } from './Settings';
-import { Admin } from './Admin';
 import { IconCheck, IconSparkle } from '../../components/icons';
 
 type Toast = { id: number; msg: string; kind: 'success' | 'warn' };
@@ -365,15 +364,6 @@ export function CoachApp({
           />
         );
         break;
-      case 'admin':
-        page = account.isAdmin ? (
-          <Admin actions={actions} />
-        ) : (
-          <div className="c-empty">
-            <h3>Administrator access required</h3>
-          </div>
-        );
-        break;
       default:
         page = <Overview {...ctx} />;
     }
@@ -386,8 +376,7 @@ export function CoachApp({
         navigate={navigate}
         email={user.email ?? ''}
         name={displayName}
-        roleLabel={account.isAdmin ? 'Administrator' : 'Approved coach'}
-        isAdmin={account.isAdmin}
+        roleLabel="Approved coach"
         attentionCount={attentionCount}
         theme={theme}
         onToggleTheme={onToggleTheme}

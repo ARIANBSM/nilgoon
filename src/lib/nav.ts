@@ -1,7 +1,14 @@
 import type { ReactElement } from 'react';
-import { IconGrid, IconGauge, IconDumbbell, IconList, IconUser, IconBook, IconUsers } from '../components/icons';
+import { IconGrid, IconGauge, IconDumbbell, IconList, IconUser, IconBook, IconShield } from '../components/icons';
 
-export type Route = 'dashboard' | 'performance' | 'training' | 'history' | 'profile' | 'methodology' | 'coach';
+/**
+ * Routes inside the swimmer application shell.
+ * NOTE: the Coach Dashboard is intentionally NOT a swimmer tab. It lives at
+ * #/coach/* and is only rendered for accounts the Owner has made Coach.
+ * `connect` is the swimmer-side coach-connection screen (reached from Profile
+ * or an invitation link, never a public tab).
+ */
+export type Route = 'dashboard' | 'performance' | 'training' | 'history' | 'profile' | 'methodology' | 'connect' | 'admin';
 
 export type NavEntry = {
   key: Route;
@@ -12,7 +19,7 @@ export type NavEntry = {
   icon: (p: { size?: number }) => ReactElement;
 };
 
-/** Single source of navigation truth shared by the desktop, tablet and mobile shells. */
+/** Default swimmer navigation — identical for every account. */
 export const NAV: NavEntry[] = [
   { key: 'dashboard', label: 'Dashboard', short: 'Home', compact: 'Home', icon: IconGrid },
   { key: 'performance', label: 'Performance', short: 'Scores', compact: 'Scores', icon: IconGauge },
@@ -20,8 +27,16 @@ export const NAV: NavEntry[] = [
   { key: 'history', label: 'History', short: 'Log', compact: 'Log', icon: IconList },
   { key: 'profile', label: 'Profile', short: 'Profile', compact: 'You', icon: IconUser },
   { key: 'methodology', label: 'Methodology', short: 'Methods', compact: 'Methods', icon: IconBook },
-  { key: 'coach', label: 'Coach', short: 'Coach', compact: 'Coach', icon: IconUsers },
 ];
+
+const ADMIN_ENTRY: NavEntry = { key: 'admin', label: 'Admin console', short: 'Admin', compact: 'Admin', icon: IconShield };
+
+/** Role-based navigation: only active Admins get the read-only admin console. */
+export function navFor(isAdmin: boolean): NavEntry[] {
+  return isAdmin ? [...NAV, ADMIN_ENTRY] : NAV;
+}
+
+const ROUTES: Route[] = [...NAV.map((n) => n.key), 'connect', 'admin'];
 
 export const TITLES: Record<Route, string> = {
   dashboard: 'Dashboard',
@@ -30,7 +45,8 @@ export const TITLES: Record<Route, string> = {
   history: 'History',
   profile: 'Swimmer profile',
   methodology: 'Methodology',
-  coach: 'Coach connection',
+  connect: 'Coach connection',
+  admin: 'Admin console',
 };
 
 /** Shorter headings so a phone header never truncates. */
@@ -41,11 +57,12 @@ export const MOBILE_TITLES: Record<Route, string> = {
   history: 'History',
   profile: 'Profile',
   methodology: 'Methods',
-  coach: 'Coach',
+  connect: 'Coach',
+  admin: 'Admin',
 };
 
-/** Parse the URL hash into a known route, or null when it is absent/unknown. */
+/** Parse the URL hash into a known swimmer-shell route, or null. */
 export function routeFromHash(hash: string): Route | null {
   const h = hash.replace(/^#\/?/, '').split('?')[0] as Route;
-  return NAV.some((n) => n.key === h) ? h : null;
+  return ROUTES.includes(h) ? h : null;
 }

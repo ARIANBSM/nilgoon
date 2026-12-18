@@ -130,7 +130,7 @@ export function CoachConnect({
     <div className="page" style={{ maxWidth: 820, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="page-head">
         <div>
-          <h1>Coach</h1>
+          <h1>Coach connection</h1>
           <p>Connect with your coach. You stay in control of what is shared, and you can disconnect at any time.</p>
         </div>
         {account.canCoach && (

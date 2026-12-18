@@ -8,7 +8,6 @@ import {
   IconInvite,
   IconNote,
   IconSettings,
-  IconShield,
 } from '../components/icons';
 
 export type CoachPage =
@@ -20,8 +19,7 @@ export type CoachPage =
   | 'groups'
   | 'invitations'
   | 'notes'
-  | 'settings'
-  | 'admin';
+  | 'settings';
 
 export interface CoachRoute {
   page: CoachPage;
@@ -33,7 +31,6 @@ export interface CoachNavEntry {
   label: string;
   short: string;
   icon: (p: { size?: number }) => ReactElement;
-  adminOnly?: boolean;
 }
 
 export const COACH_NAV: CoachNavEntry[] = [
@@ -45,7 +42,6 @@ export const COACH_NAV: CoachNavEntry[] = [
   { page: 'invitations', label: 'Invitations', short: 'Invites', icon: IconInvite },
   { page: 'notes', label: 'Notes', short: 'Notes', icon: IconNote },
   { page: 'settings', label: 'Settings', short: 'Settings', icon: IconSettings },
-  { page: 'admin', label: 'Admin & Approvals', short: 'Admin', icon: IconShield, adminOnly: true },
 ];
 
 export const COACH_TITLES: Record<CoachPage, string> = {
@@ -58,7 +54,6 @@ export const COACH_TITLES: Record<CoachPage, string> = {
   invitations: 'Invitations',
   notes: 'Coach notes',
   settings: 'Settings',
-  admin: 'Admin & approvals',
 };
 
 const PAGES: CoachPage[] = COACH_NAV.map((n) => n.page);

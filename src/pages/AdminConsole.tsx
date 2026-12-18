@@ -1,0 +1,149 @@
+import { useEffect, useMemo, useState } from 'react';
+import { adminListUsers, type AdminUserRow } from '../lib/ownerCloud';
+import { Avatar } from '../components/coach/bits';
+import { RoleBadge, AccountStatusBadge } from '../components/owner/parts';
+import { initials } from '../lib/coachInsights';
+import { IconSearch, IconShield } from '../components/icons';
+
+/** Read-only administrative directory. No mutation exists in this screen. */
+export function AdminConsole() {
+  const [rows, setRows] = useState<AdminUserRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [role, setRole] = useState('all');
+
+  useEffect(() => {
+    adminListUsers()
+      .then(setRows)
+      .catch((e) => setError(e instanceof Error ? e.message : 'Could not load accounts'));
+  }, []);
+
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return (rows ?? []).filter((r) => {
+      if (role !== 'all' && r.role !== role) return false;
+      if (needle && !`${r.full_name} ${r.email} ${r.id}`.toLowerCase().includes(needle)) return false;
+      return true;
+    });
+  }, [rows, q, role]);
+
+  const counts = useMemo(() => {
+    const list = rows ?? [];
+    return {
+      total: list.length,
+      athletes: list.filter((r) => r.role === 'athlete').length,
+      coaches: list.filter((r) => r.role === 'coach').length,
+      admins: list.filter((r) => r.role === 'admin').length,
+      suspended: list.filter((r) => r.account_status === 'suspended').length,
+    };
+  }, [rows]);
+
+  return (
+    <div className="page" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="page-head">
+        <div>
+          <h1>Admin console</h1>
+          <p>
+            Read-only account directory for authorized administrators. Role changes, suspensions, audit logs and
+            platform settings are exclusive to the website Owner.
+          </p>
+        </div>
+      </div>
+
+      <div className="c-notice">
+        <IconShield size={16} />
+        <span>
+          <b>Read-only.</b> This console cannot modify any account. Requests to change roles or status are rejected by
+          the database for Admin accounts.
+        </span>
+      </div>
+
+      <section className="c-panel">
+        <div className="cstat-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', marginBottom: 14 }}>
+          <div className="cstat">
+            <div className="cstat-label">Total users</div>
+            <div className="cstat-value">{counts.total}</div>
+          </div>
+          <div className="cstat">
+            <div className="cstat-label">Athletes</div>
+            <div className="cstat-value">{counts.athletes}</div>
+          </div>
+          <div className="cstat">
+            <div className="cstat-label">Coaches</div>
+            <div className="cstat-value">{counts.coaches}</div>
+          </div>
+          <div className="cstat">
+            <div className="cstat-label">Admins</div>
+            <div className="cstat-value">{counts.admins}</div>
+          </div>
+          <div className="cstat">
+            <div className="cstat-label">Suspended</div>
+            <div className="cstat-value">{counts.suspended}</div>
+          </div>
+        </div>
+
+        <div className="c-toolbar">
+          <div className="c-search">
+            <IconSearch size={15} />
+            <input
+              type="search"
+              placeholder="Search name, email, user ID…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              aria-label="Search accounts"
+            />
+          </div>
+          <select className="c-select" value={role} onChange={(e) => setRole(e.target.value)} aria-label="Filter by role">
+            <option value="all">All roles</option>
+            <option value="athlete">Athlete</option>
+            <option value="coach">Coach</option>
+            <option value="admin">Admin</option>
+            <option value="owner">Owner</option>
+          </select>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{filtered.length} shown</span>
+        </div>
+
+        {error ? (
+          <div className="auth-banner err">{error}</div>
+        ) : rows === null ? (
+          <div className="c-chart-note">Loading accounts…</div>
+        ) : (
+          <div className="c-table-wrap cardify">
+            <table className="ctable responsive">
+              <thead>
+                <tr>
+                  <th>Account</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Joined</th>
+                  <th>Check-ins</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((r) => (
+                  <tr key={r.id} className="no-hover">
+                    <td className="cell-person" data-label="Account">
+                      <Avatar name={r.full_name || r.email} initials={initials(r.full_name || r.email)} size={32} />
+                      <div style={{ minWidth: 0 }}>
+                        <div className="nm">{r.full_name || '(no name)'}</div>
+                        <div className="sub">{r.email}</div>
+                      </div>
+                    </td>
+                    <td data-label="Role">
+                      <RoleBadge role={r.role} small />
+                    </td>
+                    <td data-label="Status">
+                      <AccountStatusBadge status={r.account_status} />
+                    </td>
+                    <td data-label="Joined">{r.created_at.slice(0, 10)}</td>
+                    <td data-label="Check-ins">{r.checkin_count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Route } from '../lib/nav';
-import { NAV, TITLES } from '../lib/nav';
+import { NAV, TITLES, type NavEntry } from '../lib/nav';
 import { IconPlus, IconSun, IconMoon, IconSearch } from './icons';
 import teamMark from '../assets/nilgoon-mark.png';
 
@@ -15,8 +15,10 @@ export function TabletShell({
   onOpenSearch,
   children,
   dateLabel,
+  nav = NAV,
 }: {
   route: Route;
+  nav?: NavEntry[];
   onNavigate: (r: Route) => void;
   onOpenCheck: () => void;
   hasToday: boolean;
@@ -32,7 +34,7 @@ export function TabletShell({
         <div className="t-rail-mark">
           <img src={teamMark} alt="NILGOON" />
         </div>
-        {NAV.map((n) => {
+        {nav.map((n) => {
           const Icon = n.icon;
           const active = route === n.key;
           return (

@@ -1,28 +1,38 @@
 import { supabase } from './supabase';
 
 /* ---------------------------------------------------------------------------
-   Account roles. The database is the source of truth:
-   · public signup may only REQUEST a coach account (coach_status='pending')
-   · only an admin can approve a coach (RPC admin_set_coach_status)
-   · a coach can see swimmers only with an active, swimmer-approved connection
+   Account roles & permissions. The database is the source of truth:
+   · public signup only ever creates an ATHLETE (or a pending coach request)
+   · only the verified OWNER can assign athlete / coach / admin roles (RPC)
+   · coach dashboard requires role = coach, coach_status = approved, active
+   · suspended accounts lose database access through RLS
    --------------------------------------------------------------------------- */
 
-export type AppRole = 'athlete' | 'coach' | 'admin';
+export type AppRole = 'athlete' | 'coach' | 'admin' | 'owner';
 export type CoachStatus = 'none' | 'pending' | 'approved' | 'rejected';
+export type AccountStatus = 'active' | 'suspended';
 
 export interface MyAccount {
   role: AppRole;
   coachStatus: CoachStatus;
-  /** True when the coach dashboard is unlocked (approved coach or admin). */
+  status: AccountStatus;
+  /** Coach dashboard unlocked (role coach + approved + active). */
   canCoach: boolean;
+  /** Read-only admin console. */
   isAdmin: boolean;
+  /** Exclusive Owner control panel. */
+  isOwner: boolean;
+  isSuspended: boolean;
 }
 
 export const ATHLETE_ACCOUNT: MyAccount = {
   role: 'athlete',
   coachStatus: 'none',
+  status: 'active',
   canCoach: false,
   isAdmin: false,
+  isOwner: false,
+  isSuspended: false,
 };
 
 function client() {
@@ -30,18 +40,26 @@ function client() {
   return supabase;
 }
 
-export async function fetchMyAccount(userId: string): Promise<MyAccount> {
-  const { data, error } = await client()
-    .from('user_roles')
-    .select('role, coach_status')
-    .eq('user_id', userId)
-    .maybeSingle();
+export async function fetchMyAccount(_userId: string): Promise<MyAccount> {
+  /* security-definer RPC: returns only the caller's own role/status, and still
+     works while suspended so the app can show an explicit suspended screen */
+  const { data, error } = await client().rpc('my_account_state');
   if (error) throw error;
-  if (!data) return ATHLETE_ACCOUNT;
-  const role = (data.role as AppRole) ?? 'athlete';
-  const coachStatus = (data.coach_status as CoachStatus) ?? 'none';
-  const canCoach = role === 'admin' || (role === 'coach' && coachStatus === 'approved');
-  return { role, coachStatus, canCoach, isAdmin: role === 'admin' };
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) return ATHLETE_ACCOUNT;
+  const role = (row.role as AppRole) ?? 'athlete';
+  const coachStatus = (row.coach_status as CoachStatus) ?? 'none';
+  const status = (row.status as AccountStatus) ?? 'active';
+  const active = status === 'active';
+  return {
+    role,
+    coachStatus,
+    status,
+    canCoach: active && role === 'coach' && coachStatus === 'approved',
+    isAdmin: active && role === 'admin',
+    isOwner: active && role === 'owner',
+    isSuspended: !active,
+  };
 }
 
 export async function requestCoachRole(): Promise<void> {
@@ -49,53 +67,34 @@ export async function requestCoachRole(): Promise<void> {
   if (error) throw error;
 }
 
-export interface AccountRow {
-  id: string;
-  full_name: string;
-  email: string | null;
-  role: AppRole;
-  coach_status: CoachStatus;
-  created_at: string | null;
-  requested_at: string | null;
+export interface PlatformSettings {
+  allow_new_signups: boolean;
+  allow_coach_requests: boolean;
+  invitation_max_days: number;
 }
 
-/** Admin-only: every account with its role. RLS returns all rows to admins. */
-export async function listAccounts(): Promise<AccountRow[]> {
-  const c = client();
-  const [rolesRes, profilesRes] = await Promise.all([
-    c.from('user_roles').select('user_id, role, coach_status, requested_at'),
-    c.from('profiles').select('id, full_name, email, created_at'),
-  ]);
-  if (rolesRes.error) throw rolesRes.error;
-  if (profilesRes.error) throw profilesRes.error;
-  const roles = new Map<string, { role: AppRole; coach_status: CoachStatus; requested_at: string | null }>();
-  for (const r of (rolesRes.data ?? []) as { user_id: string; role: AppRole; coach_status: CoachStatus; requested_at: string | null }[]) {
-    roles.set(r.user_id, r);
+export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
+  allow_new_signups: true,
+  allow_coach_requests: true,
+  invitation_max_days: 30,
+};
+
+/** Public, non-sensitive platform switches (needed on the signup screen). */
+export async function getPlatformSettings(): Promise<PlatformSettings> {
+  if (!supabase) return DEFAULT_PLATFORM_SETTINGS;
+  try {
+    const { data, error } = await supabase.rpc('get_platform_settings');
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) return DEFAULT_PLATFORM_SETTINGS;
+    return {
+      allow_new_signups: row.allow_new_signups !== false,
+      allow_coach_requests: row.allow_coach_requests !== false,
+      invitation_max_days: Number(row.invitation_max_days) || 30,
+    };
+  } catch {
+    return DEFAULT_PLATFORM_SETTINGS;
   }
-  return ((profilesRes.data ?? []) as { id: string; full_name: string | null; email: string | null; created_at: string }[]).map(
-    (p) => {
-      const r = roles.get(p.id);
-      return {
-        id: p.id,
-        full_name: p.full_name ?? '',
-        email: p.email,
-        role: r?.role ?? 'athlete',
-        coach_status: r?.coach_status ?? 'none',
-        created_at: p.created_at,
-        requested_at: r?.requested_at ?? null,
-      };
-    },
-  );
-}
-
-export async function adminSetCoachStatus(userId: string, status: 'approved' | 'rejected' | 'pending'): Promise<void> {
-  const { error } = await client().rpc('admin_set_coach_status', { p_user: userId, p_status: status });
-  if (error) throw error;
-}
-
-export async function adminSetRole(userId: string, role: AppRole): Promise<void> {
-  const { error } = await client().rpc('admin_set_role', { p_user: userId, p_role: role });
-  if (error) throw error;
 }
 
 export interface AuditRow {
@@ -105,14 +104,17 @@ export interface AuditRow {
   action: string;
   target_type: string | null;
   target_id: string | null;
+  previous_state: string | null;
+  new_state: string | null;
   detail: Record<string, unknown>;
   created_at: string;
 }
 
+/** Own activity (used in the swimmer/coach settings page). RLS scopes rows. */
 export async function listAudit(limit = 80): Promise<AuditRow[]> {
   const { data, error } = await client()
     .from('audit_log')
-    .select('id, actor_id, actor_email, action, target_type, target_id, detail, created_at')
+    .select('id, actor_id, actor_email, action, target_type, target_id, previous_state, new_state, detail, created_at')
     .order('created_at', { ascending: false })
     .limit(limit);
   if (error) throw error;

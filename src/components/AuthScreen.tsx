@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import teamMark from '../assets/nilgoon-mark.png';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { LegalModal } from '../components/LegalModal';
+import { getPlatformSettings, DEFAULT_PLATFORM_SETTINGS, type PlatformSettings } from '../lib/roles';
 import { IconCheck, IconArrowRight, IconSparkle } from '../components/icons';
 
 type Mode = 'login' | 'signup' | 'forgot' | 'verify';
@@ -15,6 +16,7 @@ function friendlyError(message: string, mode: Mode): string {
   if (m.includes('already registered') || m.includes('already been registered'))
     return 'We could not create an account with those details. If you already have one, try logging in.';
   if (m.includes('rate limit') || m.includes('too many')) return 'Too many attempts. Please wait a moment and try again.';
+  if (m.includes('registration is currently closed')) return 'New registrations are currently closed by the platform owner.';
   if (m.includes('password')) return 'Password must be at least 8 characters long.';
   if (m.includes('network') || m.includes('fetch')) return 'Network error — check your connection and try again.';
   if (mode === 'forgot') return 'If an account exists for that email, a reset link is on its way.';
@@ -39,6 +41,17 @@ export function AuthScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pendingEmail, setPendingEmail] = useState('');
   const [role, setRole] = useState<'athlete' | 'coach'>('athlete');
+  const [platform, setPlatform] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
+
+  useEffect(() => {
+    let alive = true;
+    getPlatformSettings().then((p) => {
+      if (alive) setPlatform(p);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const resetMessages = () => {
     setErrors({});
@@ -55,9 +68,14 @@ export function AuthScreen() {
     setShowPw2(false);
   };
 
+  useEffect(() => {
+    if (!platform.allow_coach_requests && role === 'coach') setRole('athlete');
+  }, [platform.allow_coach_requests, role]);
+
   const validate = (): boolean => {
     const e: Record<string, string> = {};
     if (mode === 'signup') {
+      if (!platform.allow_new_signups) e.form = 'New registrations are currently closed.';
       if (fullName.trim().length < 2) e.fullName = 'Please enter your full name.';
       if (!EMAIL_RE.test(email.trim())) e.email = 'Enter a valid email address.';
       if (password.length < 8) e.password = 'Use at least 8 characters.';
@@ -257,6 +275,11 @@ export function AuthScreen() {
                   <>
                     <h2>Create your account</h2>
                     <p className="auth-sub">One account keeps your checks and performance history on every device.</p>
+                    {!platform.allow_new_signups && (
+                      <div className="auth-banner err" role="alert" style={{ marginTop: 10 }}>
+                        New registrations are currently closed by the platform owner. Existing accounts can still log in.
+                      </div>
+                    )}
                   </>
                 )}
                 {mode === 'forgot' && (
@@ -283,21 +306,27 @@ export function AuthScreen() {
                           <strong>Swimmer</strong>
                           <span>Morning Check-ins, readiness &amp; training load</span>
                         </button>
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={role === 'coach'}
-                          className={`auth-role-option${role === 'coach' ? ' active' : ''}`}
-                          onClick={() => setRole('coach')}
-                        >
-                          <strong>Coach</strong>
-                          <span>Monitors swimmers who approve a connection</span>
-                        </button>
+                        {platform.allow_coach_requests && (
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={role === 'coach'}
+                            className={`auth-role-option${role === 'coach' ? ' active' : ''}`}
+                            onClick={() => setRole('coach')}
+                          >
+                            <strong>Coach</strong>
+                            <span>Request coach access — approved by the Owner</span>
+                          </button>
+                        )}
                       </div>
-                      {role === 'coach' && (
+                      {role === 'coach' && platform.allow_coach_requests ? (
                         <div className="hint" style={{ marginTop: 8 }}>
-                          Coach accounts are reviewed by an administrator before the coach dashboard unlocks. You will
-                          never see a swimmer’s data without their explicit approval.
+                          Coach accounts are reviewed and approved only by the NILGOON Owner before the Coach Dashboard
+                          unlocks. You will never see a swimmer’s data without their explicit approval.
+                        </div>
+                      ) : (
+                        <div className="hint" style={{ marginTop: 8 }}>
+                          Coach roles are assigned exclusively by the website Owner. New accounts start as swimmers.
                         </div>
                       )}
                     </div>
