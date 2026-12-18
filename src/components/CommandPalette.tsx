@@ -28,6 +28,7 @@ export function CommandPalette({
   onOpenCheck,
   data,
   onEditCheck,
+  onSignOut,
 }: {
   open: boolean;
   onClose: () => void;
@@ -38,6 +39,7 @@ export function CommandPalette({
   onOpenCheck: () => void;
   data: NilgoonData;
   onEditCheck: (c: MorningCheck) => void;
+  onSignOut?: () => void;
 }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -111,6 +113,21 @@ export function CommandPalette({
           close();
         },
       },
+      ...(onSignOut
+        ? [
+            {
+              id: 'action-signout',
+              group: 'Actions',
+              label: 'Log out',
+              hint: 'Sign out on this device',
+              glyph: '⎋',
+              run: () => {
+                close();
+                onSignOut();
+              },
+            },
+          ]
+        : []),
     ];
 
     const q = query.trim().toLowerCase();

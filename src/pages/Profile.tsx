@@ -3,6 +3,7 @@ import type { NilgoonData, Profile, Stroke, Level, Settings } from '../lib/types
 import { round, computeBaseline, todayISO, mean } from '../lib/utils';
 import { Card, CardHead, Empty, Bar } from '../components/ui';
 import { IconDownload, IconTrash, IconInfo, IconBook, IconSun, IconMoon } from '../components/icons';
+import { LegalModal } from '../components/LegalModal';
 import { checksCsv, sessionsCsv, fullBackupJson, download, stamp } from '../lib/export';
 import { loadData, fillLastDays } from '../lib/storage';
 
@@ -17,6 +18,11 @@ export function ProfilePage({
   onReplaceData,
   onNavigate,
   onSettingsChange,
+  accountEmail,
+  accountCreatedAt,
+  onChangePassword,
+  onLogout,
+  onDeleteAccount,
 }: {
   data: NilgoonData;
   onChange: (p: Profile) => void;
@@ -25,8 +31,20 @@ export function ProfilePage({
   onReplaceData: (next: NilgoonData) => void;
   onNavigate?: (route: 'methodology') => void;
   onSettingsChange?: (patch: Partial<Settings>) => void;
+  accountEmail?: string;
+  accountCreatedAt?: string;
+  onChangePassword?: (pw: string) => Promise<void>;
+  onLogout?: () => void;
+  onDeleteAccount?: () => Promise<void>;
 }) {
   const [confirmErase, setConfirmErase] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [legal, setLegal] = useState<'terms' | 'privacy' | null>(null);
+  const [pw1, setPw1] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const p = data.profile;
 
@@ -266,8 +284,8 @@ export function ProfilePage({
           <div className="explain">
             <IconInfo size={14} />
             <span>
-              Everything is stored in this browser's local storage under the key <code>nilgoon.data.v1</code>. Nothing is
-              uploaded. Clearing site data permanently removes it.
+              Your records are stored privately in your account’s cloud database and loaded only while you are signed
+              in. Exports you download stay on your device.
             </span>
           </div>
         </Card>
@@ -277,8 +295,16 @@ export function ProfilePage({
           <div className="explain" style={{ marginBottom: 16 }}>
             <IconInfo size={14} />
             <span>
-              NILGOON is a local-first MVP. There is no account, no server and no analytics. Your data never leaves this
-              device unless you export it.
+              Every row is protected by row-level security: only your signed-in account can read or change it. NILGOON
+              does not run analytics or share your data. See the{' '}
+              <button type="button" className="auth-link" onClick={() => setLegal('privacy')}>
+                Privacy Policy
+              </button>{' '}
+              and{' '}
+              <button type="button" className="auth-link" onClick={() => setLegal('terms')}>
+                Terms of Use
+              </button>
+              .
             </span>
           </div>
           {confirmErase ? (
@@ -303,6 +329,123 @@ export function ProfilePage({
             <button className="btn btn-danger" onClick={() => setConfirmErase(true)}>
               <IconTrash size={15} /> Delete all stored records
             </button>
+          )}
+        </Card>
+
+        <Card className="account-card">
+          <CardHead title="Account & security" sub={accountEmail ? `Signed in as ${accountEmail}` : 'Your private NILGOON account'} />
+          <div className="kv">
+            <span className="k">Email</span>
+            <span className="v">{accountEmail || '—'}</span>
+          </div>
+          <div className="kv">
+            <span className="k">Account created</span>
+            <span className="v">
+              {accountCreatedAt
+                ? new Date(accountCreatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+                : '—'}
+            </span>
+          </div>
+
+          <div className="pref-row">
+            <div>
+              <strong>Session</strong>
+              <div className="hint">Sign out on this device. Your data stays safely in your account.</div>
+            </div>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onLogout}>
+              Log out
+            </button>
+          </div>
+
+          {onChangePassword && (
+            <div className="account-pw">
+              <strong>Change password</strong>
+              <div className="hint">Use at least 8 characters. You stay signed in after updating.</div>
+              <div className="field-row" style={{ marginTop: 10 }}>
+                <div className="field">
+                  <label htmlFor="acc-pw1">New password</label>
+                  <input
+                    id="acc-pw1"
+                    type="password"
+                    autoComplete="new-password"
+                    value={pw1}
+                    onChange={(e) => setPw1(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="acc-pw2">Confirm new password</label>
+                  <input
+                    id="acc-pw2"
+                    type="password"
+                    autoComplete="new-password"
+                    value={pw2}
+                    onChange={(e) => setPw2(e.target.value)}
+                  />
+                </div>
+              </div>
+              {pwMsg && <div className={`auth-banner ${pwMsg.kind}`}>{pwMsg.text}</div>}
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={pwBusy}
+                onClick={async () => {
+                  setPwMsg(null);
+                  if (pw1.length < 8) return setPwMsg({ kind: 'err', text: 'Use at least 8 characters.' });
+                  if (pw1 !== pw2) return setPwMsg({ kind: 'err', text: 'Passwords do not match.' });
+                  setPwBusy(true);
+                  try {
+                    await onChangePassword(pw1);
+                    setPw1('');
+                    setPw2('');
+                    setPwMsg({ kind: 'ok', text: 'Password updated successfully.' });
+                    onToast('Password updated');
+                  } catch {
+                    setPwMsg({ kind: 'err', text: 'Could not update password. Please try again.' });
+                  } finally {
+                    setPwBusy(false);
+                  }
+                }}
+              >
+                {pwBusy ? 'Updating…' : 'Update password'}
+              </button>
+            </div>
+          )}
+
+          {onDeleteAccount && (
+            <div className="account-danger">
+              {confirmDelete ? (
+                <>
+                  <div className="account-danger-text">
+                    Permanently delete your account and every check-in, session and profile detail? This cannot be undone.
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      disabled={deleteBusy}
+                      onClick={async () => {
+                        setDeleteBusy(true);
+                        try {
+                          await onDeleteAccount();
+                        } catch {
+                          onToast('Could not delete account — please try again');
+                          setDeleteBusy(false);
+                        }
+                      }}
+                    >
+                      {deleteBusy ? 'Deleting…' : 'Yes, permanently delete my account'}
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmDelete(true)}>
+                  <IconTrash size={14} /> Delete account
+                </button>
+              )}
+            </div>
           )}
         </Card>
 
@@ -368,6 +511,7 @@ export function ProfilePage({
           </button>
         </Card>
       </div>
+      <LegalModal kind={legal} onClose={() => setLegal(null)} />
     </>
   );
 }

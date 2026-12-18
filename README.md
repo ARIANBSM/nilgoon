@@ -257,6 +257,10 @@ data is repaired rather than crashing the app. Because all reads/writes go throu
 
 ---
 
+## Accounts & authentication
+
+NILGOON now requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the SQL schema, RLS policies, environment variables and deployment steps. Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time, the app shows a clearly-labelled setup screen instead of a fake login.
+
 ## Deployment
 
 The repository ships with `.github/workflows/deploy.yml`, which builds on every push to `main` and
