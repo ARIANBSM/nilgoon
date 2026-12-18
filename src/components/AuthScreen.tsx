@@ -38,6 +38,7 @@ export function AuthScreen() {
   const [agree, setAgree] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pendingEmail, setPendingEmail] = useState('');
+  const [role, setRole] = useState<'athlete' | 'coach'>('athlete');
 
   const resetMessages = () => {
     setErrors({});
@@ -87,7 +88,7 @@ export function AuthScreen() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: fullName.trim() }, emailRedirectTo: redirectTo },
+          options: { data: { full_name: fullName.trim(), requested_role: role }, emailRedirectTo: redirectTo },
         });
         if (error) throw error;
         if (!data.session) {
@@ -266,6 +267,41 @@ export function AuthScreen() {
                 )}
 
                 <form onSubmit={submit} noValidate className="auth-form">
+                  {mode === 'signup' && (
+                    <div className="field">
+                      <span className="c-label" style={{ display: 'block', marginBottom: 6 }}>
+                        I am a…
+                      </span>
+                      <div className="auth-role-toggle" role="radiogroup" aria-label="Account type">
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={role === 'athlete'}
+                          className={`auth-role-option${role === 'athlete' ? ' active' : ''}`}
+                          onClick={() => setRole('athlete')}
+                        >
+                          <strong>Swimmer</strong>
+                          <span>Morning Check-ins, readiness &amp; training load</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={role === 'coach'}
+                          className={`auth-role-option${role === 'coach' ? ' active' : ''}`}
+                          onClick={() => setRole('coach')}
+                        >
+                          <strong>Coach</strong>
+                          <span>Monitors swimmers who approve a connection</span>
+                        </button>
+                      </div>
+                      {role === 'coach' && (
+                        <div className="hint" style={{ marginTop: 8 }}>
+                          Coach accounts are reviewed by an administrator before the coach dashboard unlocks. You will
+                          never see a swimmer’s data without their explicit approval.
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {mode === 'signup' && (
                     <div className="field">
                       <label htmlFor="auth-name">Full name</label>

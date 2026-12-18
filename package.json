@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:unit": "node scripts/coach_unit_test.mjs",
+    "test:rls": "python3 scripts/coach_rls_test.py"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

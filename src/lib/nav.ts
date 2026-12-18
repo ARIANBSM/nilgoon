@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
-import { IconGrid, IconGauge, IconDumbbell, IconList, IconUser, IconBook } from '../components/icons';
+import { IconGrid, IconGauge, IconDumbbell, IconList, IconUser, IconBook, IconUsers } from '../components/icons';
 
-export type Route = 'dashboard' | 'performance' | 'training' | 'history' | 'profile' | 'methodology';
+export type Route = 'dashboard' | 'performance' | 'training' | 'history' | 'profile' | 'methodology' | 'coach';
 
 export type NavEntry = {
   key: Route;
@@ -20,6 +20,7 @@ export const NAV: NavEntry[] = [
   { key: 'history', label: 'History', short: 'Log', compact: 'Log', icon: IconList },
   { key: 'profile', label: 'Profile', short: 'Profile', compact: 'You', icon: IconUser },
   { key: 'methodology', label: 'Methodology', short: 'Methods', compact: 'Methods', icon: IconBook },
+  { key: 'coach', label: 'Coach', short: 'Coach', compact: 'Coach', icon: IconUsers },
 ];
 
 export const TITLES: Record<Route, string> = {
@@ -29,6 +30,7 @@ export const TITLES: Record<Route, string> = {
   history: 'History',
   profile: 'Swimmer profile',
   methodology: 'Methodology',
+  coach: 'Coach connection',
 };
 
 /** Shorter headings so a phone header never truncates. */
@@ -39,6 +41,7 @@ export const MOBILE_TITLES: Record<Route, string> = {
   history: 'History',
   profile: 'Profile',
   methodology: 'Methods',
+  coach: 'Coach',
 };
 
 /** Parse the URL hash into a known route, or null when it is absent/unknown. */

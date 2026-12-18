@@ -175,3 +175,73 @@ export const Logo = ({ size = 20 }: { size?: number }) => (
     <circle cx="48" cy="19" r="3" fill="#fff" />
   </svg>
 );
+
+/* ---- coach dashboard icons ---- */
+
+export const IconAlert = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 4.5 3.2 19.5h17.6L12 4.5Z" />
+    <path d="M12 10v4" />
+    <circle cx="12" cy="16.8" r="0.9" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const IconUsers = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="9" cy="8.5" r="3.2" />
+    <path d="M3 20c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5" />
+    <path d="M16 5.4a3.2 3.2 0 0 1 0 6.2" />
+    <path d="M18 14.9c1.9.8 3 2.6 3 5.1" />
+  </svg>
+);
+
+export const IconInvite = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+    <path d="m3.8 7.2 8.2 6 8.2-6" />
+  </svg>
+);
+
+export const IconNote = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M5 4h14a1 1 0 0 1 1 1v10l-4.5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z" />
+    <path d="M15.5 20v-4.5H20" />
+    <path d="M8 9h8M8 12.5h5" />
+  </svg>
+);
+
+export const IconSettings = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" />
+  </svg>
+);
+
+export const IconShield = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 3 5 6v5.5c0 4.2 2.8 7.6 7 9.5 4.2-1.9 7-5.3 7-9.5V6l-7-3Z" />
+    <path d="m9 12 2.2 2.2L15 10.4" />
+  </svg>
+);
+
+export const IconCopy = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" />
+    <path d="M15.5 8.5V5.5a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3" />
+  </svg>
+);
+
+export const IconMenu = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+export const IconRefresh = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5" />
+    <path d="M4 4v4.5h4.5" />
+    <path d="M4 13a8 8 0 0 0 14.3 4.3L20 15.5" />
+    <path d="M20 20v-4.5h-4.5" />
+  </svg>
+);

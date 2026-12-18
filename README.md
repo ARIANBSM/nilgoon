@@ -15,6 +15,7 @@ leaves the device unless you export it.
 ## Contents
 
 - [What it does](#what-it-does)
+- [Coach dashboard](#coach-dashboard)
 - [Scoring methodology](#scoring-methodology)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
@@ -60,6 +61,33 @@ computed personal baselines, CSV exports, JSON backup/restore and a "delete all 
 
 **Methodology**
 The complete formula documentation, in the product, on one page.
+
+---
+
+## Coach dashboard
+
+A separate, database-secured workspace for coaches — `#/coach/overview` — built on the same Supabase
+project and the same scoring engine. Full technical reference: [`COACH_DASHBOARD.md`](COACH_DASHBOARD.md).
+
+- **Accounts & roles** — athlete / coach / admin. Signing up as “Coach” only requests access; an admin
+  must approve it before the coach dashboard unlocks.
+- **Connections** — single-use, expiring invitation codes. The swimmer sees who is asking and exactly
+  what will be shared, then approves or declines. Either side can disconnect; access stops immediately.
+- **Overview** — connected / active / today's check-ins / missing / average readiness (with contributor
+  count) / needs attention, plus a priority-sorted team grid and a 14-day team readiness chart.
+- **Swimmer profile** — readiness ring + personal baseline comparison, full score breakdown with
+  formulas, original Morning Check-in values (missing stays “Not recorded”, never 0), 7/30/90/custom
+  charts with gaps, sortable history with per-day detail, private notes, CSV and printable report.
+- **Attention Required** — six documented, configurable rules evaluated against each swimmer's own
+  history; alerts show previous vs latest value, date and swimmer, and can be marked reviewed without
+  deleting the record.
+- **Analytics** — team trends, sleep / fatigue / stress, completion rate, weekly rollup, aggregate
+  group comparison (always with contributor counts).
+- **Training groups, notes, invitations, settings, admin approvals** and an audit log.
+
+The coach dashboard reads the real `morning_checks` / `training_sessions` rows; Row Level Security
+allows a coach to read only swimmers with an active, swimmer-approved connection, and never to modify
+athlete data. Setup is one SQL migration: [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql).
 
 ---
 
@@ -136,10 +164,11 @@ coefficients. These are scores — decision aids, not clinical measurements.**
 - **React 19 + TypeScript** — typed data model and scoring engine
 - **Vite 8** — dev server and production build (~310 kB JS, ~94 kB gzipped)
 - **Hand-written SVG charts** — no chart library, no canvas; lines break on missing days
-- **localStorage** — `nilgoon.data.v1`, all persistence funnelled through `src/lib/storage.ts`
+- **Supabase** — Auth + Postgres + Row Level Security (`supabase/schema.sql`, `supabase/coach_dashboard.sql`)
+- **localStorage** — legacy `nilgoon.data.v1` store, offered once for explicit import
 - **Plain CSS** with custom properties — light and dark themes, no UI framework
 
-No backend, no database, no runtime dependencies beyond React. The build is fully static.
+The build is fully static; Supabase is the only backend.
 
 ---
 
@@ -162,6 +191,16 @@ npm run build        # type-check (tsc -b) + production build into dist/
 npm run preview      # serve the built dist/ locally
 npm run lint         # oxlint
 ```
+
+### Running the tests
+
+```bash
+node scripts/coach_unit_test.mjs   # 26 pure-logic tests (alerts, summaries, aggregates, CSV, routes)
+npm run build                      # type-check + production build
+python3 scripts/coach_rls_test.py  # 73 live RLS/authorisation tests (needs .env.local + Management API token)
+```
+
+The RLS suite creates and removes its own `ng-test-*@example.com` accounts.
 
 ### Running the scoring engine standalone
 
@@ -210,7 +249,15 @@ nilgoon/
 │       ├── Training.tsx
 │       ├── History.tsx
 │       ├── Profile.tsx
-│       └── Methodology.tsx
+│       ├── Methodology.tsx
+│       ├── CoachConnect.tsx        # swimmer-side connection manager (#/coach)
+│       └── coach/                  # coach dashboard pages (Overview, Swimmers, …)
+├── src/lib/coach*.ts               # coach data access, insights, reports, nav
+├── src/coach.css                   # coach design system additions
+├── supabase/coach_dashboard.sql    # roles, connections, invitations, notes, alerts, RLS
+├── COACH_DASHBOARD.md              # coach dashboard technical reference
+├── scripts/coach_unit_test.mjs     # pure logic tests (node)
+├── scripts/coach_rls_test.py       # live RLS authorisation tests
 ├── vite.config.ts                  # base: './' → works on project pages and custom domains
 ├── tsconfig*.json
 └── package.json
@@ -259,7 +306,7 @@ data is repaired rather than crashing the app. Because all reads/writes go throu
 
 ## Accounts & authentication
 
-NILGOON now requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the SQL schema, RLS policies, environment variables and deployment steps. Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time, the app shows a clearly-labelled setup screen instead of a fake login.
+NILGOON requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the SQL schema, RLS policies, environment variables and deployment steps. The coach dashboard needs one additional migration — [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) — plus a one-time SQL bootstrap of the first administrator (see [`COACH_DASHBOARD.md`](COACH_DASHBOARD.md) §4). Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time, the app shows a clearly-labelled setup screen instead of a fake login.
 
 ## Deployment
 
@@ -286,10 +333,8 @@ copies `index.html` to `404.html` for direct-link safety.
 
 Architected for, not yet built:
 
-- **Backend & accounts** — replace `storage.ts` internals with an API client; the UI already reads
-  through a store abstraction, so pages do not change.
-- **Coach dashboard** — multiple swimmers, squad-level readiness table and alerts. Athletes are
-  already modelled as a single profile document, which becomes one row in a squad collection.
+- **Backend & accounts** — shipped via Supabase Auth + Postgres + RLS.
+- **Coach dashboard** — shipped: see [`COACH_DASHBOARD.md`](COACH_DASHBOARD.md).
 - **Wearable import** — HRV/RHR auto-fill from Apple Health / Garmin / Oura exports.
 - **Baseline personalisation** — per-athlete weight fitting once enough history exists.
 - **Competition block tracking** — taper/shape modelling on top of the existing load series.
@@ -303,7 +348,7 @@ Architected for, not yet built:
 - HRV is only meaningful with consistent measurement conditions (same device, same time, similar
   posture). It is optional everywhere and excluded when absent.
 - Readiness does not predict performance or injury for an individual.
-- Data is per-browser: clearing site data erases it. Use the JSON backup before clearing.
+- Data is per-account in Supabase; the legacy local store is only offered for manual import.
 - No clinical thresholds are applied. Persistent poor scores warrant a conversation with a coach or
   doctor, not a change in training made by an app.
 

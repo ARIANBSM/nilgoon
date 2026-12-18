@@ -24,6 +24,24 @@ In **SQL Editor → New query**, paste and run the contents of [`supabase/schema
 - **Row Level Security** on every table: `auth.uid() = user_id` (or `id` for profiles) for select/insert/update/delete
 - `delete_own_account()` RPC — lets a signed-in user delete their own auth user; cascades to all their rows
 
+## 2b. Coach dashboard migration (required for coach accounts)
+
+Run [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) in the same SQL Editor. It adds
+`user_roles`, `coach_groups`, `coach_athletes`, `coach_invitations`, `coach_notes`, `coach_settings`,
+`alert_reviews`, `audit_log`, the `coach_roster_profiles` view, the role/connection RPCs and the
+additional read-only policies for coaches. It is idempotent.
+
+Then make yourself the first administrator (required — no UI can grant admin):
+
+```sql
+update public.user_roles
+   set role = 'admin', coach_status = 'approved', approved_at = now()
+ where user_id = (select id from auth.users where email = 'your-email@example.com');
+```
+
+Coach signups are `pending` until approved in **Coach dashboard → Admin & approvals**. Full details:
+[`COACH_DASHBOARD.md`](COACH_DASHBOARD.md).
+
 ## 3. Configure Auth URLs
 
 Go to **Authentication → URL Configuration**:
@@ -52,6 +70,17 @@ npm run build
 ```
 
 Vite bakes these **public** values into the static bundle at build time. There is no server secret.
+
+Environment variables used by NILGOON (names only):
+
+```
+VITE_SUPABASE_URL
+VITE_SUPABASE_ANON_KEY
+```
+
+Test/maintenance scripts (never shipped in the browser bundle) read the Supabase Management API token
+from a file **outside** the repository — see `scripts/supabase_sql.py` — and require
+`SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` in that file. Never commit those values.
 
 ## 5. Deploy to the existing GitHub Pages hosting
 

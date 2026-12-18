@@ -26,6 +26,9 @@ import { TabletShell } from './components/TabletShell';
 import { CommandPalette } from './components/CommandPalette';
 import { AuthScreen, ResetPasswordScreen, SetupRequired } from './components/AuthScreen';
 import { Dashboard } from './pages/Dashboard';
+import { CoachConnect } from './pages/CoachConnect';
+import { parseCoachHash } from './lib/coachNav';
+import { fetchMyAccount, ATHLETE_ACCOUNT, type MyAccount } from './lib/roles';
 import { NAV } from './lib/nav';
 import { IconPlus, IconSun, IconMoon, IconSearch, IconCheck, IconSparkle, IconArrowUp } from './components/icons';
 import teamMark from './assets/nilgoon-mark.png';
@@ -35,6 +38,7 @@ const Training = lazy(() => import('./pages/Training').then((m) => ({ default: m
 const History = lazy(() => import('./pages/History').then((m) => ({ default: m.History })));
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
 const Methodology = lazy(() => import('./pages/Methodology').then((m) => ({ default: m.Methodology })));
+const CoachApp = lazy(() => import('./pages/coach/CoachApp').then((m) => ({ default: m.CoachApp })));
 
 type Toast = { id: number; msg: string; kind: 'success' | 'warn' };
 
@@ -50,6 +54,8 @@ export default function App() {
   const [cloudData, setCloudData] = useState<NilgoonData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [accountState, setAccountState] = useState<{ uid: string; account: MyAccount } | null>(null);
+  const [swimmerWhilePending, setSwimmerWhilePending] = useState(false);
 
   /* remove the instant-paint boot splash on every entry path (auth, setup, app) */
   useEffect(() => {
@@ -79,6 +85,8 @@ export default function App() {
         setCloudData(null);
         setRecovery(false);
         setLoadError(null);
+        setAccountState(null);
+        setSwimmerWhilePending(false);
       }
       setSession(s);
     });
@@ -108,7 +116,27 @@ export default function App() {
     };
   }, [configured, userId, userEmail, recovery, confirmed, reloadTick]);
 
+  /* Account is tied to the current user id so a previous account's role can
+     never leak into the next session during the brief load window. */
+  useEffect(() => {
+    if (!configured || !userId || recovery || !confirmed) return;
+    let alive = true;
+    fetchMyAccount(userId)
+      .then((a) => {
+        if (alive) setAccountState({ uid: userId, account: a });
+      })
+      .catch(() => {
+        if (alive) setAccountState({ uid: userId, account: ATHLETE_ACCOUNT });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [configured, userId, recovery, confirmed, reloadTick]);
+
+  const account = accountState && accountState.uid === userId ? accountState.account : null;
+
   const signOut = useCallback(async () => {
+    window.location.hash = '';
     if (supabase) await supabase.auth.signOut();
   }, []);
 
@@ -135,10 +163,56 @@ export default function App() {
     return <AuthLoading label="Loading your dashboard…" />;
   }
 
+  if (!account) return <AuthLoading label="Loading your account…" />;
+
+  if (account.role === 'coach' && account.coachStatus === 'pending' && !swimmerWhilePending) {
+    return (
+      <RoleGate
+        badge="⏳ Awaiting approval"
+        title="Your coach account is being reviewed"
+        body={`An administrator must verify and approve coach accounts before the coach dashboard unlocks. ${userEmail} currently has normal swimmer access only — no athlete data is visible to it.`}
+        actions={
+          <>
+            <button className="btn btn-primary" onClick={() => setReloadTick((t) => t + 1)}>
+              Check approval status
+            </button>
+            <button className="btn btn-ghost" onClick={() => setSwimmerWhilePending(true)}>
+              Continue as a swimmer
+            </button>
+            <button className="btn btn-ghost" onClick={signOut}>
+              Log out
+            </button>
+          </>
+        }
+      />
+    );
+  }
+
+  if (account.role === 'coach' && account.coachStatus === 'rejected' && !swimmerWhilePending) {
+    return (
+      <RoleGate
+        badge="Coach access not approved"
+        title="Your coach request was not approved"
+        body="You can keep using NILGOON as a swimmer. If you believe this is a mistake, contact the platform administrator who sent you the invitation."
+        actions={
+          <>
+            <button className="btn btn-primary" onClick={() => setSwimmerWhilePending(true)}>
+              Continue as a swimmer
+            </button>
+            <button className="btn btn-ghost" onClick={signOut}>
+              Log out
+            </button>
+          </>
+        }
+      />
+    );
+  }
+
   return (
     <AuthedApp
       key={session.user.id}
       user={session.user}
+      account={account}
       initialData={cloudData}
       onSignOut={signOut}
       onChangePassword={async (pw: string) => {
@@ -155,6 +229,32 @@ export default function App() {
 }
 
 /* ---------- small auth helper screens ---------- */
+
+function RoleGate({
+  badge,
+  title,
+  body,
+  actions,
+}: {
+  badge: string;
+  title: string;
+  body: string;
+  actions: React.ReactNode;
+}) {
+  return (
+    <div className="role-gate">
+      <main className="role-gate-card">
+        <div className="auth-mark" style={{ margin: '0 auto 10px' }}>
+          <img src={teamMark} alt="" />
+        </div>
+        <div className="auth-badge">{badge}</div>
+        <h2>{title}</h2>
+        <p>{body}</p>
+        <div className="actions">{actions}</div>
+      </main>
+    </div>
+  );
+}
 
 function AuthLoading({
   label,
@@ -233,19 +333,33 @@ function VerifyEmailGate({ email, onSignOut }: { email: string; onSignOut: () =>
    =========================================================================== */
 function AuthedApp({
   user,
+  account,
   initialData,
   onSignOut,
   onChangePassword,
   onDeleteAccount,
 }: {
   user: User;
+  account: MyAccount;
   initialData: NilgoonData;
   onSignOut: () => void;
   onChangePassword: (pw: string) => Promise<void>;
   onDeleteAccount: () => Promise<void>;
 }) {
   const [data, setData] = useState<NilgoonData>(initialData);
-  const [route, setRoute] = useState<Route>('dashboard');
+  const defaultHash = account.canCoach ? '/coach/overview' : '/dashboard';
+  const [hash, setHash] = useState(() => window.location.hash || `#${defaultHash}`);
+  const navigate = useCallback((h: string) => {
+    const next = h.startsWith('/') ? h : `/${h}`;
+    if (window.location.hash === `#${next}`) setHash(`#${next}`);
+    else window.location.hash = `#${next}`;
+  }, []);
+  const coachRoute = parseCoachHash(hash);
+  const route: Route = routeFromHash(hash) ?? 'dashboard';
+  const inviteParam = useMemo(() => {
+    const q = hash.split('?')[1] ?? '';
+    return new URLSearchParams(q).get('invite') ?? undefined;
+  }, [hash]);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalDate, setModalDate] = useState(todayISO());
   const [existing, setExisting] = useState<MorningCheck | null>(null);
@@ -330,19 +444,21 @@ function AuthedApp({
   }, []);
 
   useEffect(() => {
-    const initial = routeFromHash(window.location.hash);
-    if (initial) setRoute(initial);
-    const onHash = () => {
-      const next = routeFromHash(window.location.hash);
-      if (next) setRoute(next);
-    };
+    if (!window.location.hash) window.location.hash = `#${defaultHash}`;
+    const onHash = () => setHash(window.location.hash);
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+  }, [defaultHash]);
 
+  /* a non-coach account opening a coach URL is sent back to the swimmer app */
   useEffect(() => {
-    window.location.hash = `/${route}`;
-  }, [route]);
+    if (coachRoute && !account.canCoach) navigate('/dashboard');
+  }, [coachRoute, account.canCoach, navigate]);
+
+  /* an approved coach landing on the swimmer-side Coach page goes to the dashboard */
+  useEffect(() => {
+    if (account.canCoach && route === 'coach' && !inviteParam) navigate('/coach/overview');
+  }, [account.canCoach, route, inviteParam, navigate]);
 
   useEffect(() => {
     const theme = data.settings.theme;
@@ -473,11 +589,40 @@ function AuthedApp({
       () => {
         setData((d) => ({ ...d, checks: [], sessions: [] }));
         notify('All stored records deleted');
-        setRoute('dashboard');
+        navigate('/dashboard');
       },
       () => notify('Could not delete records — check your connection'),
     );
   };
+
+  if (coachRoute && account.canCoach) {
+    return (
+      <Suspense
+        fallback={
+          <div className="coach-app" style={{ gridTemplateColumns: '1fr' }}>
+            <div className="coach-page">
+              <div className="c-skeleton" role="status" aria-label="Loading coach dashboard">
+                <div className="skeleton sk-title" />
+                <div className="skeleton sk-card" />
+                <div className="skeleton sk-card" style={{ height: 200 }} />
+              </div>
+            </div>
+          </div>
+        }
+      >
+        <CoachApp
+          user={user}
+          account={account}
+          route={coachRoute}
+          navigate={navigate}
+          theme={data.settings.theme}
+          onToggleTheme={toggleTheme}
+          onSignOut={onSignOut}
+          onOpenSwimmerApp={() => navigate('/dashboard')}
+        />
+      </Suspense>
+    );
+  }
 
   const pages = (
     <div className="route-stage" key={route}>
@@ -496,7 +641,7 @@ function AuthedApp({
             data={data}
             report={todayReport}
             onOpenCheck={openCheck}
-            onNavigate={setRoute}
+            onNavigate={(r) => navigate('/' + r)}
             onSaveSession={handleSaveSession}
           />
         )}
@@ -520,7 +665,7 @@ function AuthedApp({
             onEraseAll={eraseAll}
             onToast={notify}
             onReplaceData={(next) => setData(next)}
-            onNavigate={setRoute}
+            onNavigate={(r) => navigate('/' + r)}
             onSettingsChange={(patch) =>
               setData((d) => {
                 const next = { ...d, settings: { ...d.settings, ...patch } };
@@ -536,6 +681,13 @@ function AuthedApp({
           />
         )}
         {route === 'methodology' && <Methodology />}
+        {route === 'coach' && (
+          <CoachConnect
+            account={account}
+            inviteParam={inviteParam}
+            onOpenCoachDashboard={() => navigate('/coach/overview')}
+          />
+        )}
       </Suspense>
     </div>
   );
@@ -543,7 +695,7 @@ function AuthedApp({
   const dateLabel = fmtLong(today);
   const shellProps = {
     route,
-    onNavigate: setRoute,
+    onNavigate: (r: Route) => navigate('/' + r),
     onOpenCheck: () => openCheck(),
     onOpenSearch: () => setPaletteOpen(true),
     hasToday,
@@ -580,7 +732,7 @@ function AuthedApp({
                 <button
                   key={n.key}
                   className={`nav-item ${route === n.key ? 'active' : ''}`}
-                  onClick={() => setRoute(n.key)}
+                  onClick={() => navigate('/' + n.key)}
                   aria-current={route === n.key ? 'page' : undefined}
                 >
                   <Icon size={18} />
@@ -603,9 +755,16 @@ function AuthedApp({
             </div>
             <div className="mini-account" title={user.email ?? ''}>
               <div className="mini-account-email">{user.email}</div>
-              <button className="btn btn-ghost btn-sm" onClick={onSignOut}>
-                Log out
-              </button>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {account.canCoach && (
+                  <button className="btn btn-primary btn-sm" onClick={() => navigate('/coach/overview')}>
+                    Coach dashboard
+                  </button>
+                )}
+                <button className="btn btn-ghost btn-sm" onClick={onSignOut}>
+                  Log out
+                </button>
+              </div>
             </div>
           </div>
         </aside>
@@ -665,7 +824,7 @@ function AuthedApp({
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         route={route}
-        onNavigate={setRoute}
+        onNavigate={(r) => navigate('/' + r)}
         theme={data.settings.theme}
         onToggleTheme={toggleTheme}
         onOpenCheck={() => openCheck()}

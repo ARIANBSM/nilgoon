@@ -48,3 +48,7 @@ scratch
 
 # deploy scratch (gh-pages worktree)
 .ghp
+
+# Python bytecode
+__pycache__/
+*.pyc
