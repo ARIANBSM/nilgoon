@@ -504,7 +504,7 @@ function AuthedApp({
   }, [ownerRoute, account.isOwner, navigate]);
 
   useEffect(() => {
-    if (route === 'admin' && !account.isAdmin) navigate('/dashboard');
+    if (route === 'admin' && !account.isAdmin && !account.isOwner) navigate('/dashboard');
   }, [route, account.isAdmin, navigate]);
 
   useEffect(() => {
@@ -766,7 +766,7 @@ function AuthedApp({
             onOpenCoachDashboard={() => navigate('/coach/overview')}
           />
         )}
-        {route === 'admin' && account.isAdmin && <AdminConsole />}
+        {route === 'admin' && (account.isAdmin || account.isOwner) && <AdminConsole />}
       </Suspense>
     </div>
   );
@@ -782,6 +782,9 @@ function AuthedApp({
     onToggleTheme: toggleTheme,
     dateLabel,
     nav: navItems,
+    account,
+    email: user.email ?? '',
+    onOpenPanel: (path: string) => navigate(path),
   };
 
   const chrome =
