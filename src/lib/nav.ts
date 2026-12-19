@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { IconGrid, IconGauge, IconDumbbell, IconList, IconUser, IconBook, IconShield } from '../components/icons';
+import { IconGrid, IconGauge, IconDumbbell, IconList, IconUser, IconBook, IconShield, IconNotebookPen } from '../components/icons';
 
 /**
  * Routes inside the swimmer application shell.
@@ -8,7 +8,7 @@ import { IconGrid, IconGauge, IconDumbbell, IconList, IconUser, IconBook, IconSh
  * `connect` is the swimmer-side coach-connection screen (reached from Profile
  * or an invitation link, never a public tab).
  */
-export type Route = 'dashboard' | 'performance' | 'training' | 'history' | 'profile' | 'methodology' | 'connect' | 'admin';
+export type Route = 'dashboard' | 'performance' | 'training' | 'history' | 'routine' | 'profile' | 'methodology' | 'connect' | 'admin';
 
 export type NavEntry = {
   key: Route;
@@ -25,6 +25,7 @@ export const NAV: NavEntry[] = [
   { key: 'performance', label: 'Performance', short: 'Scores', compact: 'Scores', icon: IconGauge },
   { key: 'training', label: 'Training', short: 'Load', compact: 'Load', icon: IconDumbbell },
   { key: 'history', label: 'History', short: 'Log', compact: 'Log', icon: IconList },
+  { key: 'routine', label: 'Daily Routine', short: 'Daily Routine', compact: 'Routine', icon: IconNotebookPen },
   { key: 'profile', label: 'Profile', short: 'Profile', compact: 'You', icon: IconUser },
   { key: 'methodology', label: 'Methodology', short: 'Methods', compact: 'Methods', icon: IconBook },
 ];
@@ -43,6 +44,7 @@ export const TITLES: Record<Route, string> = {
   performance: 'Performance',
   training: 'Training load',
   history: 'History',
+  routine: 'Daily Routine',
   profile: 'Swimmer profile',
   methodology: 'Methodology',
   connect: 'Coach connection',
@@ -55,6 +57,7 @@ export const MOBILE_TITLES: Record<Route, string> = {
   performance: 'Scores',
   training: 'Training load',
   history: 'History',
+  routine: 'Daily Routine',
   profile: 'Profile',
   methodology: 'Methods',
   connect: 'Coach',

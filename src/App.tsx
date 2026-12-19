@@ -27,6 +27,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { AuthScreen, ResetPasswordScreen, SetupRequired } from './components/AuthScreen';
 import { Dashboard } from './pages/Dashboard';
 import { CoachConnect } from './pages/CoachConnect';
+import { DailyRoutine } from './pages/DailyRoutine';
 import { CoachCodeForm } from './components/CoachCodeForm';
 import { parseCoachHash } from './lib/coachNav';
 import { parseOwnerHash, ownerHash } from './lib/ownerNav';
@@ -729,6 +730,7 @@ function AuthedApp({
             onOpenCheck={openCheck}
           />
         )}
+        {route === 'routine' && <DailyRoutine userId={user.id} onToast={notify} />}
         {route === 'profile' && (
           <ProfilePage
             data={data}

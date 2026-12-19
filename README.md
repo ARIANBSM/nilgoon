@@ -56,6 +56,16 @@ charts, 7-day and 28-day rolling totals, the acute:chronic ratio with a strain f
 filter across the charts and history table. Old Pool sessions without a category show as
 “Pool — Uncategorized”.
 
+**Daily Routine**
+A dedicated personal planner tab (immediately before You; notebook-and-pencil icon). Seven empty
+activity slots by default — every slot has an editable name, an editable 12h/24h time picker on the
+right, independent ✓ done / ✕ not done status, and delete; **Add slot** grows the day without
+duplicating anything. Live completion percentage (completed ÷ total × 100; empty slots never count
+as completed), daily history with date navigation and a week strip, per-user reusable templates,
+“copy previous day”, and a per-account 12h/24h display preference. Routines are stored per user and
+per date in Supabase (`routine_days`, `routine_templates`, `routine_prefs`) with owner-only RLS —
+one account can never read or write another account’s routine.
+
 **History**
 Every entry in a sortable table with per-day readiness, inline edit, per-entry delete and CSV
 export.
@@ -224,10 +234,12 @@ npm run lint         # oxlint
 ```bash
 node scripts/coach_unit_test.mjs      # 28 pure-logic tests (alerts, summaries, aggregates, CSV, routes, nav)
 node scripts/training_unit_test.mjs   # 21 tests: six Pool categories, legacy mapping, filters, unchanged load
+node scripts/routine_unit_test.mjs    # 18 tests: 7 default slots, progress, statuses, times, templates
 npm run build                         # type-check + production build
 python3 scripts/owner_rls_test.py     # 112 live Owner/role/suspension/audit/coach-code checks
 python3 scripts/coach_rls_test.py     # 55 live coach-workflow RLS checks
 python3 scripts/training_rls_test.py  # 15 live training-category persistence/constraint checks
+python3 scripts/routine_rls_test.py   # 35 live Daily Routine persistence/isolation checks
 # (live scripts need .env.local + a Supabase Management API token kept outside the repo)
 ```
 
@@ -292,14 +304,18 @@ nilgoon/
 ├── supabase/owner_control.sql      # roles, Owner bootstrap, suspension, audit, settings, RLS
 ├── supabase/coach_access_codes.sql # Owner-issued single-use coach access codes
 ├── supabase/training_categories.sql # training_sessions.workout_category + constraints
+├── supabase/daily_routine.sql      # routine_days, routine_templates, routine_prefs + RLS
 ├── src/lib/workoutCategories.ts    # Pool/Gym/Dryland meta, six swimming categories, legacy mapping
+├── src/lib/routine.ts · routineCloud.ts · src/pages/DailyRoutine.tsx · src/routine.css
 ├── COACH_DASHBOARD.md              # coach dashboard technical reference
 ├── OWNER_CONTROL.md                # Owner panel & role model technical reference
 ├── scripts/coach_unit_test.mjs     # pure logic tests (node)
 ├── scripts/training_unit_test.mjs  # training category/load tests (node)
+├── scripts/routine_unit_test.mjs   # Daily Routine model tests (node)
 ├── scripts/owner_rls_test.py       # live Owner/role/security checks
 ├── scripts/coach_rls_test.py       # live coach-workflow RLS checks
 ├── scripts/training_rls_test.py    # live training category persistence checks
+├── scripts/routine_rls_test.py     # live Daily Routine persistence/isolation checks
 ├── vite.config.ts                  # base: './' → works on project pages and custom domains
 ├── tsconfig*.json
 └── package.json

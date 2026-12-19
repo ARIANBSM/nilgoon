@@ -12,7 +12,9 @@
     "test:rls": "python3 scripts/coach_rls_test.py",
     "test:owner": "python3 scripts/owner_rls_test.py",
     "test:training": "node scripts/training_unit_test.mjs",
-    "test:training:rls": "python3 scripts/training_rls_test.py"
+    "test:training:rls": "python3 scripts/training_rls_test.py",
+    "test:routine": "node scripts/routine_unit_test.mjs",
+    "test:routine:rls": "python3 scripts/routine_rls_test.py"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

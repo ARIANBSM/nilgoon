@@ -31,6 +31,9 @@ Run [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) and then
 model, connections, invitations, notes, alerts, audit log, platform settings, the Owner bootstrap and
 all RLS policies. Both are idempotent.
 
+Run [`supabase/training_categories.sql`](supabase/training_categories.sql) (Pool workout categories) and
+[`supabase/daily_routine.sql`](supabase/daily_routine.sql) (Daily Routine planner tables + RLS).
+
 Optionally run [`supabase/coach_access_codes.sql`](supabase/coach_access_codes.sql) (Owner-issued single-use
 coach access codes, editable from **Coach management → Coach access codes**).
 

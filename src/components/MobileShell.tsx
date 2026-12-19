@@ -30,7 +30,7 @@ export function MobileShell({
 }) {
   return (
     <div className="app-shell-mobile">
-      <header className="m-appbar">
+      <header className={`m-appbar route-${route}`}>
         <div className="m-appbar-id">
           <div className="m-appbar-mark">
             <img src={teamMark} alt="NILGOON" />
@@ -66,7 +66,7 @@ export function MobileShell({
           return (
             <button
               key={n.key}
-              className={`m-tab ${active ? 'active' : ''}`}
+              className={`m-tab tab-${n.key} ${active ? 'active' : ''}`}
               onClick={() => onNavigate(n.key)}
               aria-current={active ? 'page' : undefined}
               aria-label={n.label}
