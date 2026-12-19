@@ -1,4 +1,4 @@
-import type { OwnerAuditRow, OwnerPlatformSettings, OwnerUserRow } from './ownerCloud';
+import type { CoachCodeRow, OwnerAuditRow, OwnerPlatformSettings, OwnerUserRow } from './ownerCloud';
 
 export interface OwnerActions {
   refresh: () => Promise<void>;
@@ -12,11 +12,14 @@ export interface OwnerActions {
     allow_coach_requests: boolean;
     invitation_max_days: number;
   }) => Promise<string | null>;
+  createCoachCode: (label: string, days: number) => Promise<CoachCodeRow | null>;
+  revokeCoachCode: (id: string) => Promise<void>;
 }
 
 export interface OwnerData {
   users: OwnerUserRow[];
   audit: OwnerAuditRow[];
   settings: OwnerPlatformSettings;
+  coachCodes: CoachCodeRow[];
   loadedAt: string;
 }

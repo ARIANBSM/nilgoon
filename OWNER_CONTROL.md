@@ -105,6 +105,26 @@ theme toggle and logout.
   **preserved**, not deleted. If the user returns to Coach, their previous swimmer connections apply
   again.
 - Admin assignment/removal: toggles the read-only Admin console only.
+### Coach access codes (optional fast path)
+
+Instead of approving each signup manually, the Owner can issue a **coach access code** from
+**Coach Management → Coach access codes**:
+
+- Codes are created/relisted/cancelled only by the Owner (`owner_create_coach_code`,
+  `owner_list_coach_codes`, `owner_revoke_coach_code`); stored in `coach_access_codes`, a table only the
+  Owner can read directly.
+- Format `XXXX-XXXX-XXXX` (48 bits, generated server-side), **single-use**, expires in 1–90 days
+  (default 7), and can be cancelled before use.
+- Share the code or the activation link `#/connect?coachcode=CODE`.
+- A person who has just signed up as “Coach” enters it on the **Awaiting approval** screen; anyone
+  else enters it in **Profile → Coach connection → Activate coach access**. On success the database
+  sets `role = coach`, `coach_status = approved`, marks the code used and writes
+  `owner.coach_code_redeemed` to the audit log. Coach Dashboard access is available on the next load.
+- Rejections enforced in the database: unknown / expired / cancelled / already-used codes, suspended
+  accounts, Owner accounts, Admin accounts, and accounts that already have coach access.
+- Admins, coaches and athletes cannot create, list, redeem-for-someone-else or revoke codes.
+- Every create / revoke / redeem is in the Audit Log (actor, target, previous/new state, timestamp).
+
 - **Suspension** sets `user_roles.status = 'suspended'`. A RESTRICTIVE RLS policy
   (`account_must_be_active`) on every public table plus status checks inside all helpers/RPCs block
   every read/write immediately, including direct REST calls. `my_account_state()` (self only) still
@@ -128,7 +148,9 @@ theme toggle and logout.
   coach_athletes, coach_invitations, coach_notes, alert_reviews, audit_log, platform_settings.
 - New RPCs: `owner_set_user_role`, `owner_set_account_status`, `owner_update_platform_settings`,
   `owner_list_users`, `owner_user_activity`, `admin_list_users`, `get_platform_settings`,
-  `my_account_state`. Dropped: `admin_set_role`, `admin_set_coach_status`.
+  `my_account_state`; coach access codes live in `supabase/coach_access_codes.sql`
+  (`owner_create_coach_code`, `owner_list_coach_codes`, `owner_revoke_coach_code`,
+  `redeem_coach_access_code`). Dropped: `admin_set_role`, `admin_set_coach_status`.
 - RPCs `request_coach_role`, `accept_invitation`, `decline_invitation`, `revoke_connection`,
   `set_athlete_group`, `log_audit` now reject suspended accounts; `handle_new_user` honours the
   platform switches; `enforce_invitation_expiry` trigger enforces the Owner's max validity.
@@ -166,7 +188,7 @@ role model — all existing coach features and swimmer relationships keep workin
 | Suite | Command | Result |
 |---|---|---|
 | Pure logic (incl. owner/coach route parsing + role-based nav) | `node scripts/coach_unit_test.mjs` | 28 passed, 0 failed |
-| Owner model: roles, escalation, suspension, audit, settings (88 checks) | `python3 scripts/owner_rls_test.py` | 88 passed, 0 failed |
+| Owner model: roles, escalation, suspension, audit, settings, coach access codes (112 checks) | `python3 scripts/owner_rls_test.py` | 112 passed, 0 failed |
 | Coach workflow: invites, connections, read-only, groups, notes, revocation (55 checks) | `python3 scripts/coach_rls_test.py` | 55 passed, 0 failed |
 | Type-check + build | `npm run build` | clean |
 | Browser walkthrough (production build) | manual | Owner login & every panel, confirm dialogs, role changes, approve coach, promote/demote admin, suspend + suspended gate, audit, settings save, coach/admin/athlete route guards, mobile 390px, athlete app regression |

@@ -431,6 +431,87 @@ def main():
         st, rows = get(test_owner, 'profiles', {'select': 'id'})
         check('Owner can read all profiles via RLS policy', st == 200 and len(rows) >= 5, len(rows) if isinstance(rows, list) else rows)
 
+        print('\n13. Coach access codes (Owner-issued, single-use)')
+        st, res = rpc(actor, 'owner_create_coach_code', {'p_label': 'x', 'p_days': 7})
+        check('athlete cannot create a coach access code', st >= 400, f'{st} {res}')
+        st, res = rpc(admin, 'owner_create_coach_code', {'p_label': 'x', 'p_days': 7})
+        check('admin cannot create a coach access code', st >= 400, f'{st} {res}')
+        st, res = rpc(admin, 'owner_list_coach_codes')
+        check('admin cannot list coach access codes', st >= 400, f'{st} {res}')
+        st, res = rpc(coach2, 'owner_create_coach_code', {'p_label': 'x', 'p_days': 7})
+        check('coach cannot create a coach access code', st >= 400, f'{st} {res}')
+        st, res = rpc(actor, 'owner_revoke_coach_code', {'p_id': str(uuid.uuid4())})
+        check('non-owner cannot revoke coach access codes', st >= 400, f'{st} {res}')
+
+        st, rows = rpc(test_owner, 'owner_create_coach_code', {'p_label': 'New coach', 'p_days': 7})
+        good_code = rows[0]['code'] if st == 200 and isinstance(rows, list) and rows else None
+        check('Owner creates a coach access code', st == 200 and good_code and len(good_code) == 14 and good_code.count('-') == 2, f'{st} {rows}')
+        st, rows = rpc(test_owner, 'owner_list_coach_codes')
+        check('Owner can list coach access codes', st == 200 and any(r['code'] == good_code for r in rows), f'{st}')
+
+        st, rows = get(actor, 'coach_access_codes', {'select': 'code'})
+        check('non-owner cannot read coach_access_codes table', st == 200 and rows == [], rows)
+        st, res = post(actor, 'coach_access_codes', {'code': 'HACK-0000-0000', 'created_by': actor['id'], 'expires_at': '2030-01-01T00:00:00Z'})
+        check('non-owner cannot insert a coach access code', st >= 400 or res == [], f'{st} {res}')
+
+        st, res = rpc(actor, 'redeem_coach_access_code', {'p_code': 'NOPE-0000-0000'})
+        check('invalid coach access code is rejected', st >= 400, f'{st} {res}')
+        st, res = rpc(test_owner, 'redeem_coach_access_code', {'p_code': good_code})
+        check('the Owner cannot redeem a coach code (role cannot change)', st >= 400, f'{st} {res}')
+        st, res = rpc(admin, 'redeem_coach_access_code', {'p_code': good_code})
+        check('an Admin cannot use a coach code to change role', st >= 400, f'{st} {res}')
+
+        # expired code
+        st, rows = rpc(test_owner, 'owner_create_coach_code', {'p_label': 'expired', 'p_days': 1})
+        exp_code = rows[0]['code'] if st == 200 else None
+        sql(f"update public.coach_access_codes set expires_at = now() - interval '1 day' where code = '{exp_code}'")
+        st, res = rpc(actor, 'redeem_coach_access_code', {'p_code': exp_code})
+        check('expired coach access code is rejected', st >= 400 and 'expired' in str(res).lower(), f'{st} {res}')
+
+        # revoked code
+        st, rows = rpc(test_owner, 'owner_create_coach_code', {'p_label': 'revoked', 'p_days': 7})
+        rev_code = rows[0]['code'] if st == 200 else None
+        rev_id = rows[0]['id'] if st == 200 else None
+        st, res = rpc(test_owner, 'owner_revoke_coach_code', {'p_id': rev_id})
+        check('Owner cancels a coach access code', st in (200, 204), f'{st} {res}')
+        st, res = rpc(actor, 'redeem_coach_access_code', {'p_code': rev_code})
+        check('cancelled coach access code is rejected', st >= 400, f'{st} {res}')
+
+        # suspended account cannot redeem
+        st, rows = rpc(test_owner, 'owner_create_coach_code', {'p_label': 'suspend test', 'p_days': 7})
+        susp_code = rows[0]['code'] if st == 200 else None
+        st, res = rpc(test_owner, 'owner_set_account_status', {'p_user': actor['id'], 'p_status': 'suspended'})
+        st, res = rpc(actor, 'redeem_coach_access_code', {'p_code': susp_code})
+        check('suspended account cannot redeem a coach access code', st >= 400, f'{st} {res}')
+        st, res = rpc(test_owner, 'owner_set_account_status', {'p_user': actor['id'], 'p_status': 'active'})
+
+        # the real redemption
+        fresh2 = make_user('codeuser', 'Code Coach')
+        users['codeuser'] = fresh2
+        st, res = rpc(fresh2, 'redeem_coach_access_code', {'p_code': good_code})
+        check('athlete redeems a valid coach access code', st == 200 and res == 'coach', f'{st} {res}')
+        st, rows = get(fresh2, 'user_roles', {'select': 'role,coach_status,approved_at', 'user_id': f'eq.{fresh2["id"]}'})
+        check('redeemed account is Coach / approved', rows and rows[0]['role'] == 'coach' and rows[0]['coach_status'] == 'approved' and rows[0]['approved_at'], rows)
+        st, rows = rpc(test_owner, 'owner_list_coach_codes')
+        used_row = next((r for r in rows if r['code'] == good_code), None)
+        check('code is marked used with the redeeming email', used_row and used_row['used_by'] == fresh2['id'] and used_row['used_by_email'] == fresh2['email'], used_row)
+        st, res = rpc(actor, 'redeem_coach_access_code', {'p_code': good_code})
+        check('single-use: a used coach code cannot be reused', st >= 400, f'{st} {res}')
+        st, res = rpc(fresh2, 'redeem_coach_access_code', {'p_code': good_code})
+        check('an approved coach cannot re-redeem a code', st >= 400, f'{st} {res}')
+
+        st, inv = post(fresh2, 'coach_invitations', {
+            'coach_id': fresh2['id'], 'code': f'CDE{tag}'.upper(), 'label': 'after code',
+            'expires_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 7 * 86400)),
+        })
+        check('redeemed coach immediately has coach API access', st in (200, 201), f'{st} {inv}')
+        st, rows = get(fresh2, 'coach_roster_profiles', {'select': 'id'})
+        check('redeemed coach roster view contains only themselves (no swimmers yet)', st == 200 and all(r['id'] == fresh2['id'] for r in rows), rows)
+
+        st, rows = get(test_owner, 'audit_log', {'select': 'action,previous_state,new_state', 'order': 'created_at.desc', 'limit': '60'})
+        acts = {(r['action'], r['previous_state'], r['new_state']) for r in rows}
+        check('coach code create/redeem/revoke are audited', ('owner.coach_code_created', None, 'active') in acts and ('owner.coach_code_redeemed', 'athlete', 'coach') in acts and ('owner.coach_code_revoked', None, None) in acts, list(acts)[:8])
+
         print(f'\nRESULT: {len(PASSED)} passed, {len(FAILED)} failed')
         if FAILED:
             print('FAILED:')
@@ -450,6 +531,7 @@ def main():
                 if test_emails:
                     in_emails = ','.join("'" + e + "'" for e in test_emails)
                     in_ids = ','.join("'" + i + "'" for i in test_ids)
+                    sql(f"delete from public.coach_access_codes where created_by in ({in_ids}) or used_by in ({in_ids})")
                     sql(f"delete from public.audit_log where actor_email like 'ng-test-%' or target_id in ({in_ids}) or actor_id in ({in_ids})")
                     sql(f"delete from auth.users where email in ({in_emails})")
                 sql("update public.platform_settings set allow_new_signups = true, allow_coach_requests = true, invitation_max_days = 30 where id")

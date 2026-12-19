@@ -27,6 +27,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { AuthScreen, ResetPasswordScreen, SetupRequired } from './components/AuthScreen';
 import { Dashboard } from './pages/Dashboard';
 import { CoachConnect } from './pages/CoachConnect';
+import { CoachCodeForm } from './components/CoachCodeForm';
 import { parseCoachHash } from './lib/coachNav';
 import { parseOwnerHash, ownerHash } from './lib/ownerNav';
 import { fetchMyAccount, ATHLETE_ACCOUNT, type MyAccount } from './lib/roles';
@@ -167,6 +168,8 @@ export default function App() {
 
   if (!account) return <AuthLoading label="Loading your account…" />;
 
+  const coachCodeFromUrl = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('coachcode') ?? '';
+
   if (account.isSuspended) {
     return (
       <RoleGate
@@ -190,6 +193,20 @@ export default function App() {
         body={`Coach access is only granted by the NILGOON Owner. ${userEmail} currently has normal swimmer access only — no coach dashboard and no athlete data is visible to it.`}
         actions={
           <>
+            <div style={{ width: '100%', marginBottom: 6 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>
+                Have a coach access code from the Owner?
+              </div>
+              <CoachCodeForm
+                align="center"
+                initialCode={coachCodeFromUrl}
+                onRedeemed={() => {
+                  setSwimmerWhilePending(false);
+                  setReloadTick((t) => t + 1);
+                }}
+                note="Coach access codes are single-use. Your account becomes an approved Coach the moment the code is accepted."
+              />
+            </div>
             <button className="btn btn-primary" onClick={() => setReloadTick((t) => t + 1)}>
               Check approval status
             </button>
@@ -231,6 +248,7 @@ export default function App() {
       user={session.user}
       account={account}
       initialData={cloudData}
+      onAccountRefresh={() => setReloadTick((t) => t + 1)}
       onSignOut={signOut}
       onChangePassword={async (pw: string) => {
         if (!supabase) throw new Error('Not configured');
@@ -352,6 +370,7 @@ function AuthedApp({
   user,
   account,
   initialData,
+  onAccountRefresh,
   onSignOut,
   onChangePassword,
   onDeleteAccount,
@@ -359,6 +378,7 @@ function AuthedApp({
   user: User;
   account: MyAccount;
   initialData: NilgoonData;
+  onAccountRefresh: () => void;
   onSignOut: () => void;
   onChangePassword: (pw: string) => Promise<void>;
   onDeleteAccount: () => Promise<void>;
@@ -378,6 +398,10 @@ function AuthedApp({
   const inviteParam = useMemo(() => {
     const q = hash.split('?')[1] ?? '';
     return new URLSearchParams(q).get('invite') ?? undefined;
+  }, [hash]);
+  const coachCodeParam = useMemo(() => {
+    const q = hash.split('?')[1] ?? '';
+    return new URLSearchParams(q).get('coachcode') ?? undefined;
   }, [hash]);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalDate, setModalDate] = useState(todayISO());
@@ -735,6 +759,8 @@ function AuthedApp({
           <CoachConnect
             account={account}
             inviteParam={inviteParam}
+            coachCodeParam={coachCodeParam}
+            onAccountChanged={onAccountRefresh}
             onOpenCoachDashboard={() => navigate('/coach/overview')}
           />
         )}

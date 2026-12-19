@@ -90,8 +90,10 @@ Coach accounts are administered by the Owner at `#/owner/*`. The swimmer-side co
 
 ## 3. Database migration
 
-File: [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) (idempotent; run after
-`supabase/schema.sql`). Apply in Supabase → SQL Editor, or with the helper
+Files: [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) and (for Owner control +
+coach access codes) [`supabase/owner_control.sql`](supabase/owner_control.sql),
+[`supabase/coach_access_codes.sql`](supabase/coach_access_codes.sql) — all idempotent; run after
+`supabase/schema.sql`. Apply in Supabase → SQL Editor, or with the helper
 `python3 scripts/supabase_sql.py supabase/coach_dashboard.sql` using a Management API token kept
 outside the repo.
 
@@ -125,6 +127,7 @@ outside the repo.
 | RPC | Who | What it enforces |
 |---|---|---|
 | `request_coach_role()` | signed-in user | sets role = coach, status = pending (never approved) |
+| `redeem_coach_access_code(code)` | signed-in user | redeems an Owner-issued single-use code → role = coach, approved; audited (`supabase/coach_access_codes.sql`) |
 | `owner_set_user_role(user, role)` | Owner only | athlete / coach / admin assignment, approve pending coach, audit row |
 | `owner_set_account_status(user, status)` | Owner only | suspend / restore, audit row |
 | `lookup_invitation(code)` | signed-in user | returns coach name, club, expiry, status — no other data |

@@ -90,7 +90,9 @@ A separate, database-secured workspace for coaches — `#/coach/overview` — bu
 project and the same scoring engine. Only accounts the Owner has given the Coach role can open it. Full technical reference: [`COACH_DASHBOARD.md`](COACH_DASHBOARD.md).
 
 - **Accounts & roles** — athlete / coach / admin / owner. Signing up as “Coach” only requests access;
-  the Owner must approve it or assign the Coach role directly before the coach dashboard unlocks.
+  the Owner approves it, assigns the Coach role directly, or issues a single-use **coach access code**
+  (Coach Management → Coach access codes) that the coach redeems from the Awaiting-approval screen or
+  Profile → Coach connection. See [`OWNER_CONTROL.md`](OWNER_CONTROL.md).
 - **Connections** — single-use, expiring invitation codes. The swimmer sees who is asking and exactly
   what will be shared, then approves or declines. Either side can disconnect; access stops immediately.
 - **Overview** — connected / active / today's check-ins / missing / average readiness (with contributor

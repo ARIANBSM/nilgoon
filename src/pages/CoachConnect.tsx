@@ -10,6 +10,7 @@ import {
   type MyCoachConnection,
 } from '../lib/coachCloud';
 import { IconCheck, IconUsers, IconShield, IconArrowRight } from '../components/icons';
+import { CoachCodeForm } from '../components/CoachCodeForm';
 
 function fmtDate(iso: string): string {
   const d = new Date(iso);
@@ -20,10 +21,14 @@ function fmtDate(iso: string): string {
 export function CoachConnect({
   account,
   inviteParam,
+  coachCodeParam,
+  onAccountChanged,
   onOpenCoachDashboard,
 }: {
   account: MyAccount;
   inviteParam?: string;
+  coachCodeParam?: string;
+  onAccountChanged?: () => void;
   onOpenCoachDashboard: () => void;
 }) {
   const [code, setCode] = useState(inviteParam ?? '');
@@ -263,6 +268,31 @@ export function CoachConnect({
           </div>
         )}
       </section>
+
+      {!account.canCoach && (
+        <section className="card">
+          <div className="card-head">
+            <div>
+              <h2>Activate coach access</h2>
+              <div className="sub">
+                If the NILGOON Owner gave you a coach access code, enter it here to unlock the Coach Dashboard on this
+                account.
+              </div>
+            </div>
+          </div>
+          <CoachCodeForm
+            initialCode={coachCodeParam ?? ''}
+            onRedeemed={() => {
+              if (onAccountChanged) onAccountChanged();
+              /* reload so the new role is picked up cleanly and the coach
+                 dashboard opens without a stale-role redirect race */
+              window.location.hash = '#/coach/overview';
+              window.location.reload();
+            }}
+            note="Only the NILGOON Owner can create coach access codes. A code works once, expires, and is tied to your account the moment it is accepted."
+          />
+        </section>
+      )}
 
       <div className="c-notice">
         <IconShield size={16} />

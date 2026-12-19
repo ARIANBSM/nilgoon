@@ -229,3 +229,36 @@ export async function adminListUsers(): Promise<AdminUserRow[]> {
     checkin_count: Number(r.checkin_count ?? 0),
   }));
 }
+
+/* ------------------------------------------------------- coach access codes */
+
+export interface CoachCodeRow {
+  id: string;
+  code: string;
+  label: string;
+  created_at: string;
+  expires_at: string;
+  used_at: string | null;
+  used_by: string | null;
+  used_by_email: string | null;
+  revoked_at: string | null;
+}
+
+export async function ownerListCoachCodes(): Promise<CoachCodeRow[]> {
+  const { data, error } = await client().rpc('owner_list_coach_codes');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as CoachCodeRow[];
+}
+
+export async function ownerCreateCoachCode(label: string, days: number): Promise<CoachCodeRow> {
+  const { data, error } = await client().rpc('owner_create_coach_code', { p_label: label, p_days: days });
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as CoachCodeRow[];
+  if (!rows.length) throw new Error('Could not create the code');
+  return rows[0];
+}
+
+export async function ownerRevokeCoachCode(id: string): Promise<void> {
+  const { error } = await client().rpc('owner_revoke_coach_code', { p_id: id });
+  if (error) throw new Error(error.message);
+}

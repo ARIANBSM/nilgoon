@@ -67,6 +67,12 @@ export async function requestCoachRole(): Promise<void> {
   if (error) throw error;
 }
 
+/** Redeem a single-use coach access code issued by the verified Owner. */
+export async function redeemCoachAccessCode(code: string): Promise<void> {
+  const { error } = await client().rpc('redeem_coach_access_code', { p_code: code });
+  if (error) throw new Error(error.message);
+}
+
 export interface PlatformSettings {
   allow_new_signups: boolean;
   allow_coach_requests: boolean;
