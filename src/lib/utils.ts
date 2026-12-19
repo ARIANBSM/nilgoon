@@ -211,3 +211,25 @@ export function checksInRange(checks: MorningCheck[], days: number, end = todayI
   const start = addDays(end, -(days - 1));
   return checks.filter((c) => c.date >= start && c.date <= end).sort((a, b) => (a.date < b.date ? -1 : 1));
 }
+
+
+/* ---------------- morning check edit window ---------------- */
+
+export const CHECK_EDIT_WINDOW_MIN = 10;
+const CHECK_EDIT_WINDOW_MS = CHECK_EDIT_WINDOW_MIN * 60 * 1000;
+
+/** True once a submitted check-in is older than the 10-minute edit window. */
+export function isCheckLocked(check: { createdAt?: string | null }, now: number = Date.now()): boolean {
+  if (!check?.createdAt) return false;
+  const created = Date.parse(check.createdAt);
+  if (!Number.isFinite(created)) return false;
+  return now - created > CHECK_EDIT_WINDOW_MS;
+}
+
+/** Minutes left to edit (0 when locked or unknown). */
+export function checkEditMinutesLeft(check: { createdAt?: string | null }, now: number = Date.now()): number {
+  if (!check?.createdAt) return 0;
+  const created = Date.parse(check.createdAt);
+  if (!Number.isFinite(created)) return 0;
+  return Math.max(0, Math.ceil((created + CHECK_EDIT_WINDOW_MS - now) / 60000));
+}

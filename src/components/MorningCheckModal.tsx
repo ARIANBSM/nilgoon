@@ -14,6 +14,8 @@ interface Props {
   profile: Profile;
   initialDate: string;
   existing?: MorningCheck | null;
+  /** Submitted more than 10 minutes ago — read-only (view only). */
+  locked?: boolean;
 }
 
 type Errors = Record<string, string>;
@@ -54,7 +56,8 @@ const SLIDERS: {
   { key: 'wellness', label: 'General wellness', desc: 'Whole-body feeling today', min: 1, max: 10, low: 'Unwell', high: 'Excellent' },
 ];
 
-export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, initialDate, existing }: Props) {
+export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, initialDate, existing, locked = false }: Props) {
+  const readOnly = Boolean(existing) && locked;
   const [form, setForm] = useState<CheckDraft>({ ...DEFAULTS, date: initialDate });
   const [errors, setErrors] = useState<Errors>({});
   const [saved, setSaved] = useState(false);
@@ -115,6 +118,7 @@ export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, in
   };
 
   const submit = () => {
+    if (readOnly) return;
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -132,8 +136,12 @@ export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, in
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="mc-title">
         <div className="modal-head">
           <div>
-            <h2 id="mc-title">{existing ? 'Edit Morning Check' : 'Morning Check'}</h2>
-            <div className="sub">Takes about 45 seconds. Everything stays on this device.</div>
+            <h2 id="mc-title">{existing ? (readOnly ? 'Morning Check' : 'Edit Morning Check') : 'Morning Check'}</h2>
+            <div className="sub">
+              {readOnly
+                ? 'Submitted more than 10 minutes ago — view only.'
+                : 'Takes about 45 seconds. Everything stays on this device.'}
+            </div>
           </div>
           <button className="icon-btn" style={{ marginLeft: 'auto' }} onClick={onClose} aria-label="Close">
             <IconClose size={16} />
@@ -141,10 +149,15 @@ export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, in
         </div>
 
         <div className="modal-body">
+          {readOnly && !saved && (
+            <div className="mc-lock-note" role="status">
+              🔒 This Morning Check was submitted more than 10 minutes ago and can no longer be changed.
+            </div>
+          )}
           {saved ? (
             <SavedSummary form={form} duration={duration} profile={profile} onClose={onClose} />
           ) : (
-            <>
+            <fieldset className="mc-fieldset" disabled={readOnly}>
               <div className="field">
                 <label htmlFor="mc-date">Date</label>
                 <select id="mc-date" value={form.date} onChange={(e) => set('date', e.target.value)} className={errors.date ? 'invalid' : ''}>
@@ -276,13 +289,13 @@ export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, in
                 />
                 {errors.notes && <div className="err">{errors.notes}</div>}
               </div>
-            </>
+            </fieldset>
           )}
         </div>
 
         {!saved && (
           <div className="modal-foot">
-            {existing && onDelete && (
+            {!readOnly && existing && onDelete && (
               <button
                 className="btn btn-danger btn-sm"
                 type="button"
@@ -295,12 +308,20 @@ export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, in
               </button>
             )}
             <div className="spacer" />
-            <button className="btn btn-ghost" type="button" onClick={onClose}>
-              Cancel
-            </button>
-            <button className="btn btn-primary" type="button" onClick={submit}>
-              <IconCheck size={16} /> {existing ? 'Update entry' : 'Save check'}
-            </button>
+            {readOnly ? (
+              <button className="btn btn-primary" type="button" onClick={onClose}>
+                Close
+              </button>
+            ) : (
+              <>
+                <button className="btn btn-ghost" type="button" onClick={onClose}>
+                  Cancel
+                </button>
+                <button className="btn btn-primary" type="button" onClick={submit}>
+                  <IconCheck size={16} /> {existing ? 'Update entry' : 'Save check'}
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>

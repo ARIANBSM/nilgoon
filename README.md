@@ -68,7 +68,8 @@ one account can never read or write another account’s routine.
 
 **History**
 Every entry in a sortable table with per-day readiness, inline edit, per-entry delete and CSV
-export.
+export. Morning Check-ins can be edited or deleted only within **10 minutes** of submitting — after
+that they become permanent records (enforced in the UI and by database RLS).
 
 **Profile**
 Name, birth year, specialty (Freestyle / Backstroke / Breaststroke / Butterfly / IM), level,
@@ -240,6 +241,7 @@ python3 scripts/owner_rls_test.py     # 130 live Owner/role/suspension/audit/coa
 python3 scripts/coach_rls_test.py     # 55 live coach-workflow RLS checks
 python3 scripts/training_rls_test.py  # 15 live training-category persistence/constraint checks
 python3 scripts/routine_rls_test.py   # 35 live Daily Routine persistence/isolation checks
+python3 scripts/check_lock_test.py    # 12 live Morning Check 10-minute edit-lock checks
 # (live scripts need .env.local + a Supabase Management API token kept outside the repo)
 ```
 
@@ -305,6 +307,7 @@ nilgoon/
 ├── supabase/coach_access_codes.sql # Owner-issued single-use coach access codes
 ├── supabase/admin_access_codes.sql # Owner-issued single-use admin access codes
 ├── supabase/training_categories.sql # training_sessions.workout_category + constraints
+├── supabase/morning_check_lock.sql # 10-minute edit lock on morning_checks (RLS)
 ├── supabase/daily_routine.sql      # routine_days, routine_templates, routine_prefs + RLS
 ├── src/lib/workoutCategories.ts    # Pool/Gym/Dryland meta, six swimming categories, legacy mapping
 ├── src/lib/routine.ts · routineCloud.ts · src/pages/DailyRoutine.tsx · src/routine.css
@@ -317,6 +320,7 @@ nilgoon/
 ├── scripts/coach_rls_test.py       # live coach-workflow RLS checks
 ├── scripts/training_rls_test.py    # live training category persistence checks
 ├── scripts/routine_rls_test.py     # live Daily Routine persistence/isolation checks
+├── scripts/check_lock_test.py      # live 10-minute Morning Check edit-lock checks
 ├── vite.config.ts                  # base: './' → works on project pages and custom domains
 ├── tsconfig*.json
 └── package.json

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { NilgoonData, MorningCheck, ISODate } from '../lib/types';
 import { buildDailyReport } from '../lib/scoring';
-import { dateRange, todayISO, relativeDay, fmtDuration, fmtShort, round, statusLabel, STATUS_COLOR, fmtWeekday } from '../lib/utils';
+import { dateRange, todayISO, relativeDay, fmtDuration, fmtShort, round, statusLabel, STATUS_COLOR, fmtWeekday, isCheckLocked } from '../lib/utils';
 import { CollapsibleCard, Empty, StatusPill, Segmented } from '../components/ui';
-import { IconEdit, IconTrash, IconPlus, IconDownload } from '../components/icons';
+import { IconEdit, IconTrash, IconPlus, IconDownload, IconLock } from '../components/icons';
 import { checksCsv, download, stamp } from '../lib/export';
 
 export function History({
@@ -19,6 +19,7 @@ export function History({
 }) {
   const [range, setRange] = useState<7 | 30 | 90 | 365>(30);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [nowMs] = useState(() => Date.now());
 
   const rows = useMemo(() => {
     const dates = new Set(dateRange(todayISO(), range));
@@ -137,23 +138,36 @@ export function History({
                       <StatusPill score={report.readiness.value} />
                     </td>
                     <td className="cell-actions" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <button className="icon-btn" onClick={() => onEdit(check)} aria-label="Edit entry">
-                        <IconEdit size={16} />
-                      </button>{' '}
-                      {confirmId === check.id ? (
+                      {isCheckLocked(check, nowMs) ? (
                         <button
-                          className="btn btn-danger btn-sm"
-                          onClick={() => {
-                            onDelete(check.id);
-                            setConfirmId(null);
-                          }}
+                          className="icon-btn lock-ico"
+                          onClick={() => onEdit(check)}
+                          aria-label="View entry (locked)"
+                          title="Locked — check-ins can only be edited within 10 minutes"
                         >
-                          Confirm
+                          <IconLock size={15} />
                         </button>
                       ) : (
-                        <button className="icon-btn" onClick={() => setConfirmId(check.id)} aria-label="Delete entry">
-                          <IconTrash size={16} />
-                        </button>
+                        <>
+                          <button className="icon-btn" onClick={() => onEdit(check)} aria-label="Edit entry">
+                            <IconEdit size={16} />
+                          </button>{' '}
+                          {confirmId === check.id ? (
+                            <button
+                              className="btn btn-danger btn-sm"
+                              onClick={() => {
+                                onDelete(check.id);
+                                setConfirmId(null);
+                              }}
+                            >
+                              Confirm
+                            </button>
+                          ) : (
+                            <button className="icon-btn" onClick={() => setConfirmId(check.id)} aria-label="Delete entry">
+                              <IconTrash size={16} />
+                            </button>
+                          )}
+                        </>
                       )}
                     </td>
                   </tr>

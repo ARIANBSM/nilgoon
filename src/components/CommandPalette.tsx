@@ -3,7 +3,7 @@ import { sessionTypeLabel } from '../lib/workoutCategories';
 import type { NilgoonData, MorningCheck } from '../lib/types';
 import type { Route } from '../lib/nav';
 import { NAV } from '../lib/nav';
-import { fmtShort, fmtLong, relativeDay } from '../lib/utils';
+import { fmtShort, fmtLong, relativeDay, isCheckLocked } from '../lib/utils';
 import { fullBackupJson, download, stamp } from '../lib/export';
 import { IconSearch, IconClose, IconArrowRight } from './icons';
 
@@ -74,7 +74,11 @@ export function CommandPalette({
         id: 'action-check',
         group: 'Actions',
         label: 'Morning Check-In',
-        hint: data.checks.some((c) => c.date === new Date().toISOString().slice(0, 10)) ? 'Edit today’s check' : 'Start today’s check',
+        hint: (() => {
+          const t = data.checks.find((c) => c.date === new Date().toISOString().slice(0, 10));
+          if (!t) return 'Start today’s check';
+          return isCheckLocked(t) ? 'View today’s check' : 'Edit today’s check';
+        })(),
         glyph: '＋',
         run: () => {
           onOpenCheck();

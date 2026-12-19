@@ -2570,3 +2570,23 @@ html[data-motion='reduced'] *::after {
 @media (max-width: 640px) {
   .card-toggle-extra .btn { padding: 0 10px; font-size: 12px; }
 }
+
+/* Morning Check 10-minute edit lock */
+.mc-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.mc-fieldset:disabled { opacity: 0.78; }
+.mc-lock-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--amber-400) 42%, var(--border));
+  background: color-mix(in srgb, var(--amber-400) 10%, transparent);
+  color: color-mix(in srgb, var(--amber-400) 55%, var(--text));
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.lock-ico { color: var(--text-muted); cursor: pointer; }
+.lock-ico:hover { color: var(--text-soft); }

@@ -13,6 +13,7 @@ execSync(
 );
 const require = createRequire(import.meta.url);
 const R = require(`${OUT}/routine.js`);
+const U = require(`${OUT}/utils.js`);
 
 let passed = 0;
 const failures = [];
@@ -225,6 +226,20 @@ t('sanitizeActivities repairs loaded data and falls back to seven slots', () => 
   assert.equal(rows[1].status, 'pending');
   const many = R.sanitizeActivities(Array.from({ length: 80 }, (_, i) => ({ name: `A${i}` })));
   assert.equal(many.length, R.MAX_SLOTS);
+});
+
+t('check-in edit window: editable before 10 minutes, locked after', () => {
+  const created = '2026-12-19T10:00:00.000Z';
+  const t0 = Date.parse(created);
+  const check = { createdAt: created };
+  assert.equal(U.CHECK_EDIT_WINDOW_MIN, 10);
+  assert.equal(U.isCheckLocked(check, t0 + 5 * 60000), false);
+  assert.equal(U.isCheckLocked(check, t0 + 10 * 60000), false); // exactly at 10:00 still editable
+  assert.equal(U.isCheckLocked(check, t0 + 10 * 60000 + 1), true);
+  assert.equal(U.isCheckLocked(check, t0 + 11 * 60000), true);
+  assert.equal(U.isCheckLocked({ createdAt: null }, t0), false);
+  assert.equal(U.checkEditMinutesLeft(check, t0 + 60000), 9);
+  assert.equal(U.checkEditMinutesLeft(check, t0 + 11 * 60000), 0);
 });
 
 console.log(`\nRESULT: ${passed} passed, ${failures.length} failed`);

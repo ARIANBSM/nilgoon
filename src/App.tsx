@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { Session, User } from '@supabase/supabase-js';
 import type { NilgoonData, MorningCheck, TrainingSession } from './lib/types';
 import { loadData, upsertCheck, deleteCheck, upsertSession, deleteSession, type CheckDraft } from './lib/storage';
-import { todayISO, fmtLong } from './lib/utils';
+import { todayISO, fmtLong, isCheckLocked } from './lib/utils';
 import { buildDailyReport } from './lib/scoring';
 import { routeFromHash, TITLES, navFor } from './lib/nav';
 import type { Route } from './lib/nav';
@@ -409,6 +409,7 @@ function AuthedApp({
   const [modalDate, setModalDate] = useState(todayISO());
   const [existing, setExisting] = useState<MorningCheck | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const [panelsOpen, setPanelsOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [showTop, setShowTop] = useState(false);
@@ -535,6 +536,12 @@ function AuthedApp({
     return () => window.removeEventListener('keydown', onKey);
   }, [paletteOpen, modalOpen]);
 
+  /* re-evaluate the 10-minute check-in edit window periodically */
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(Date.now()), 15000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const today = todayISO();
   const todayReport = useMemo(() => buildDailyReport(today, data.checks, data.sessions, data.profile), [data, today]);
   const hasToday = Boolean(data.checks.find((c) => c.date === today));
@@ -550,6 +557,10 @@ function AuthedApp({
 
   const handleSaveCheck = useCallback(
     (draft: CheckDraft) => {
+      if (existing && isCheckLocked(existing, Date.now())) {
+        notify('This check-in is locked — it can only be edited within 10 minutes of submitting');
+        return;
+      }
       const next = upsertCheck(data, draft, existing?.id);
       const saved = next.checks.find((c) => c.date === draft.date) ?? null;
       setData(next);
@@ -565,6 +576,11 @@ function AuthedApp({
 
   const handleDeleteCheck = useCallback(
     (id: string) => {
+      const target = data.checks.find((c) => c.id === id);
+      if (target && isCheckLocked(target, Date.now())) {
+        notify('This check-in is locked — it can only be deleted within 10 minutes of submitting');
+        return;
+      }
       setData(deleteCheck(data, id));
       deleteCheckRow(user.id, id).then(
         () => notify('Entry deleted'),
@@ -930,6 +946,7 @@ function AuthedApp({
         profile={data.profile}
         initialDate={modalDate}
         existing={existing}
+        locked={existing ? isCheckLocked(existing, nowTick) : false}
       />
 
       <CommandPalette

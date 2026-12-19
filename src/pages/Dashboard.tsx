@@ -11,6 +11,7 @@ import {
   STATUS_COLOR,
   fmtShort,
   fmtClock,
+  isCheckLocked,
 } from '../lib/utils';
 import { Card, CardHead, CollapsibleCard, Ring, Segmented, Empty, StatusPill } from '../components/ui';
 import { Chart } from '../components/charts';
@@ -206,7 +207,7 @@ export function Dashboard({
           <h3>Morning Check-In</h3>
           <p>{entry ? 'Today’s check-in is saved and feeding every score.' : 'Takes about 45 seconds. Sleep, mood, fatigue and heart rate.'}</p>
           <button className="btn btn-ghost btn-sm" onClick={() => onOpenCheck()}>
-            {entry ? 'Edit check-in' : 'Start check-in'}
+            {entry ? (isCheckLocked(entry) ? 'View check-in' : 'Edit check-in') : 'Start check-in'}
           </button>
         </Card>
 
