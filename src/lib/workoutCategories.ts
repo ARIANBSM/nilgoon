@@ -1,4 +1,23 @@
-import type { MainSessionType, SessionType, SwimCategory, TrainingSession } from './types';
+import type {
+  GymBodyRegion,
+  GymFocus,
+  GymMuscleGroup,
+  MainSessionType,
+  SessionType,
+  SwimCategory,
+  TrainingSession,
+} from './types';
+import {
+  BODY_REGIONS,
+  GYM_FOCUSES,
+  UNCLASSIFIED as GYM_UNCLASSIFIED,
+  bodyRegionsLabel,
+  gymFocusLabel,
+  gymMatchesFocus,
+  gymMatchesRegion,
+  gymSessionLabel,
+  isGymFocus,
+} from './gymCategories';
 
 /* ------------------------------------------------------------------------- */
 /* Top-level training types (Screen 1)                                       */
@@ -88,7 +107,13 @@ export function swimCategoryMeta(id: string | null | undefined): SwimCategoryMet
 /* Display + legacy mapping                                                  */
 /* ------------------------------------------------------------------------- */
 
-type SessionLike = Pick<TrainingSession, 'type'> & { workoutCategory?: SwimCategory | null };
+type SessionLike = Pick<TrainingSession, 'type'> & {
+  workoutCategory?: SwimCategory | null;
+  bodyRegions?: GymBodyRegion[];
+  muscleGroups?: GymMuscleGroup[];
+  trainingFocus?: GymFocus | null;
+  secondaryFocus?: GymFocus | null;
+};
 
 /** Main category for any record, including legacy Competition / Recovery rows. */
 export function mainTypeOf(s: Pick<TrainingSession, 'type'>): MainSessionType {
@@ -115,16 +140,36 @@ export function sessionTypeParts(s: SessionLike): {
   category: SwimCategory | null;
   uncategorized: boolean;
   label: string;
+  /** Present for Gym sessions: classification labels for history rows and coach tables. */
+  gym?: { body: string; focus: string; secondary: string; unclassified: boolean };
 } {
   const main = mainTypeOf(s);
-  if (main !== 'Pool') return { main, category: null, uncategorized: false, label: main };
-  const category = categoryOf(s);
-  return {
-    main,
-    category,
-    uncategorized: category === null,
-    label: `Pool — ${category ?? UNCATEGORIZED}`,
-  };
+  if (main === 'Pool') {
+    const category = categoryOf(s);
+    return {
+      main,
+      category,
+      uncategorized: category === null,
+      label: `Pool — ${category ?? UNCATEGORIZED}`,
+    };
+  }
+  if (main === 'Gym') {
+    const classified =
+      bodyRegionsLabel(s.bodyRegions ?? []) !== '' || isGymFocus(s.trainingFocus) || (s.muscleGroups?.length ?? 0) > 0;
+    return {
+      main,
+      category: null,
+      uncategorized: !classified,
+      label: gymSessionLabel(s),
+      gym: {
+        body: bodyRegionsLabel(s.bodyRegions ?? []),
+        focus: gymFocusLabel(s.trainingFocus),
+        secondary: isGymFocus(s.secondaryFocus ?? null) ? gymFocusLabel(s.secondaryFocus ?? null) : '',
+        unclassified: !classified,
+      },
+    };
+  }
+  return { main, category: null, uncategorized: false, label: main };
 }
 
 /** Compact label used in tables, CSV, command palette and summaries. */
@@ -149,13 +194,25 @@ export const TRAINING_FILTER_OPTIONS: TrainingFilterOption[] = [
   { value: 'Pool', label: 'Pool — all swimming' },
   ...SWIM_CATEGORIES.map((c) => ({ value: `Pool:${c.id}`, label: `Pool — ${c.id}` })),
   { value: `Pool:${UNCATEGORIZED}`, label: `Pool — ${UNCATEGORIZED}` },
-  { value: 'Gym', label: 'Gym' },
+  { value: 'Gym', label: 'Gym — all gym sessions' },
+  ...BODY_REGIONS.map((b) => ({ value: `Gym:region:${b.id}`, label: `Gym — ${b.title}` })),
+  ...GYM_FOCUSES.map((f) => ({ value: `Gym:focus:${f.id}`, label: `Gym — ${f.title}` })),
+  { value: 'Gym:unclassified', label: `Gym — ${GYM_UNCLASSIFIED}` },
   { value: 'Dryland', label: 'Dryland' },
 ];
 
 export function matchesTrainingFilter(s: SessionLike, filter: string): boolean {
   if (!filter || filter === 'all') return true;
   if (filter === 'Pool') return mainTypeOf(s) === 'Pool';
+  if (filter === 'Gym') return mainTypeOf(s) === 'Gym';
+  if (filter.startsWith('Gym:')) {
+    if (mainTypeOf(s) !== 'Gym') return false;
+    const [, facet, value] = filter.split(':');
+    if (facet === 'region' && value) return gymMatchesRegion(s, value as GymBodyRegion);
+    if (facet === 'focus' && value) return gymMatchesFocus(s, value as GymFocus);
+    if (facet === 'unclassified') return !isGymFocus(s.trainingFocus);
+    return false;
+  }
   return trainingFilterValue(s) === filter;
 }
 

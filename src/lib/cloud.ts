@@ -1,4 +1,19 @@
-import type { NilgoonData, Profile, Settings, MorningCheck, TrainingSession, Stroke, Level, SessionType, SwimCategory, ISODate } from './types';
+import type {
+  GymBodyRegion,
+  GymExercise,
+  GymMuscleGroup,
+  NilgoonData,
+  Profile,
+  Settings,
+  MorningCheck,
+  TrainingSession,
+  Stroke,
+  Level,
+  SessionType,
+  SwimCategory,
+  ISODate,
+} from './types';
+import { isBodyRegion, isGymFocus, isMuscleGroup, normalizeBodyRegions, normalizeMuscles } from './gymCategories';
 import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from './storage';
 import { supabase } from './supabase';
 
@@ -59,8 +74,33 @@ type SessionRow = {
   rpe: number;
   distance_m: number | null;
   notes: string | null;
+  body_regions: string[] | null;
+  muscle_groups: string[] | null;
+  training_focus: string | null;
+  secondary_focus: string | null;
+  exercise_count: number | null;
+  working_sets: number | null;
+  exercise_details: GymExercise[] | null;
   created_at: string;
 };
+
+/** Gym-specific columns written on every training_sessions row. */
+export function gymRowFields(s: TrainingSession) {
+  const isGym = s.type === 'Gym';
+  const regions = isGym ? normalizeBodyRegions(s.bodyRegions ?? []) : [];
+  return {
+    body_regions: regions,
+    muscle_groups: isGym ? normalizeMuscles(regions, s.muscleGroups ?? []) : [],
+    training_focus: isGym && isGymFocus(s.trainingFocus) ? s.trainingFocus : null,
+    secondary_focus:
+      isGym && isGymFocus(s.secondaryFocus) && s.secondaryFocus !== s.trainingFocus ? s.secondaryFocus : null,
+    exercise_count: isGym ? (s.exerciseCount ?? null) : null,
+    working_sets: isGym ? (s.workingSets ?? null) : null,
+    exercise_details: isGym
+      ? (s.exerciseDetails ?? []).filter((e) => e && typeof e.name === 'string' && e.name.trim().length > 0)
+      : [],
+  };
+}
 
 type SettingsRow = {
   theme: 'light' | 'dark';
@@ -135,6 +175,13 @@ export async function loadCloudData(userId: string, email: string): Promise<Nilg
     rpe: r.rpe,
     distanceM: r.distance_m,
     notes: r.notes ?? '',
+    bodyRegions: ((r.body_regions ?? []) as unknown[]).filter(isBodyRegion) as GymBodyRegion[],
+    muscleGroups: ((r.muscle_groups ?? []) as unknown[]).filter(isMuscleGroup) as GymMuscleGroup[],
+    trainingFocus: isGymFocus(r.training_focus) ? r.training_focus : null,
+    secondaryFocus: isGymFocus(r.secondary_focus) ? r.secondary_focus : null,
+    exerciseCount: r.exercise_count ?? null,
+    workingSets: r.working_sets ?? null,
+    exerciseDetails: Array.isArray(r.exercise_details) ? r.exercise_details : [],
     createdAt: r.created_at,
   }));
 
@@ -224,6 +271,7 @@ export async function saveSessionRow(userId: string, session: TrainingSession): 
       rpe: session.rpe,
       distance_m: session.distanceM,
       notes: session.notes ?? '',
+      ...gymRowFields(session),
     },
     { onConflict: 'id' },
   );
@@ -276,6 +324,7 @@ export async function importLocalData(userId: string, email: string, data: Nilgo
       rpe: s.rpe,
       distance_m: s.distanceM,
       notes: s.notes ?? '',
+      ...gymRowFields(s),
       created_at: s.createdAt,
     }));
     const { error } = await client.from('training_sessions').upsert(rows, { onConflict: 'id' });

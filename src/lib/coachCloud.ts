@@ -1,4 +1,16 @@
-import type { ISODate, MorningCheck, SessionType, SwimCategory, Stroke, Level, TrainingSession } from './types';
+import type {
+  GymBodyRegion,
+  GymExercise,
+  GymMuscleGroup,
+  ISODate,
+  MorningCheck,
+  SessionType,
+  SwimCategory,
+  Stroke,
+  Level,
+  TrainingSession,
+} from './types';
+import { isBodyRegion, isGymFocus, isMuscleGroup } from './gymCategories';
 import type { AlertConfig } from './coachInsights';
 import { supabase } from './supabase';
 
@@ -135,6 +147,13 @@ type SessionRow = {
   rpe: number;
   distance_m: number | null;
   notes: string | null;
+  body_regions: string[] | null;
+  muscle_groups: string[] | null;
+  training_focus: string | null;
+  secondary_focus: string | null;
+  exercise_count: number | null;
+  working_sets: number | null;
+  exercise_details: GymExercise[] | null;
   created_at: string;
 };
 
@@ -171,6 +190,13 @@ export function mapSessionRow(r: SessionRow): TrainingSession {
     rpe: r.rpe,
     distanceM: r.distance_m,
     notes: r.notes ?? '',
+    bodyRegions: ((r.body_regions ?? []) as unknown[]).filter(isBodyRegion) as GymBodyRegion[],
+    muscleGroups: ((r.muscle_groups ?? []) as unknown[]).filter(isMuscleGroup) as GymMuscleGroup[],
+    trainingFocus: isGymFocus(r.training_focus) ? r.training_focus : null,
+    secondaryFocus: isGymFocus(r.secondary_focus) ? r.secondary_focus : null,
+    exerciseCount: r.exercise_count ?? null,
+    workingSets: r.working_sets ?? null,
+    exerciseDetails: Array.isArray(r.exercise_details) ? r.exercise_details : [],
     createdAt: r.created_at,
   };
 }
@@ -234,7 +260,9 @@ export async function loadAthleteSessions(ids: string[], since?: ISODate): Promi
     const rows = await fetchPaged<SessionRow>((from, to) => {
       let q = client()
         .from('training_sessions')
-        .select('id, user_id, date, type, workout_category, duration_min, rpe, distance_m, notes, created_at')
+        .select(
+          'id, user_id, date, type, workout_category, duration_min, rpe, distance_m, notes, body_regions, muscle_groups, training_focus, secondary_focus, exercise_count, working_sets, exercise_details, created_at',
+        )
         .in('user_id', chunk);
       if (since) q = q.gte('date', since);
       return q.order('date', { ascending: true }).range(from, to);

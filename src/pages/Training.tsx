@@ -5,6 +5,7 @@ import { Card, CardHead, CollapsibleCard, Empty, Bar, Segmented, StatusPill } fr
 import { BarChart, Chart } from '../components/charts';
 import { IconPlus, IconTrash, IconEdit, IconDumbbell } from '../components/icons';
 import { TrainingReportModal } from '../components/TrainingReportModal';
+import { GymInsights } from '../components/GymInsights';
 import {
   TRAINING_FILTER_OPTIONS,
   matchesTrainingFilter,
@@ -136,14 +137,15 @@ export function Training({
 
       <div className="grid grid-dash" style={{ marginBottom: 16 }}>
         <Card className="log-cta">
-          <CardHead title="Training Report" sub="Type → pool category → metrics → review" />
+          <CardHead title="Training Report" sub="Type → category or Gym classification → metrics → review" />
           <p style={{ color: 'var(--text-soft)', fontSize: 13.5, lineHeight: 1.6 }}>
             Log any session in under 30 seconds. Pick Pool, Gym or Dryland — Pool asks for one of six swimming
-            categories — then set duration and RPE with one tap and review the calculated load.
+            categories, Gym asks what you trained and the session focus — then set duration and RPE with one tap and
+            review the calculated load.
           </p>
           <div className="cta-steps">
             <span>1 · Pool / Gym / Dryland</span>
-            <span>2 · Swimming category (Pool)</span>
+            <span>2 · Pool category or Gym body areas + focus</span>
             <span>3 · Duration &amp; RPE</span>
             <span>4 · Review &amp; save</span>
           </div>
@@ -182,6 +184,19 @@ export function Training({
           />
         </Card>
       </div>
+
+      <section className="tg-gym-section">
+        <div className="tg-gym-section-head">
+          <div>
+            <h2>Gym training</h2>
+            <p>
+              Body areas trained, session focus, frequency, volume and RPE trends — Gym reports only. Training Load
+              stays duration × RPE; classification is metadata.
+            </p>
+          </div>
+        </div>
+        <GymInsights sessions={data.sessions} />
+      </section>
 
       <CollapsibleCard
         title="Recent sessions"
@@ -247,6 +262,31 @@ export function Training({
                                 <span className={`tr-workout-cat${parts.uncategorized ? ' muted' : ''}`}>
                                   {parts.category ?? 'Uncategorized'}
                                 </span>
+                              </>
+                            )}
+                            {parts.main === 'Gym' && parts.gym && (
+                              <>
+                                {parts.gym.body && (
+                                  <>
+                                    <span className="tr-workout-sep"> — </span>
+                                    <span className="tr-workout-cat">{parts.gym.body}</span>
+                                  </>
+                                )}
+                                {!parts.gym.unclassified && (
+                                  <>
+                                    <span className="tr-workout-sep"> — </span>
+                                    <span className="tr-workout-cat">{parts.gym.focus}</span>
+                                    {parts.gym.secondary && (
+                                      <span className="tr-workout-sec"> + {parts.gym.secondary}</span>
+                                    )}
+                                  </>
+                                )}
+                                {parts.gym.unclassified && (
+                                  <>
+                                    <span className="tr-workout-sep"> — </span>
+                                    <span className="tr-workout-cat muted">Unclassified</span>
+                                  </>
+                                )}
                               </>
                             )}
                           </span>

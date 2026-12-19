@@ -2590,3 +2590,531 @@ html[data-motion='reduced'] *::after {
 }
 .lock-ico { color: var(--text-muted); cursor: pointer; }
 .lock-ico:hover { color: var(--text-soft); }
+
+/* =========================================================================
+   Gym training classification — modal, insights, coach panel
+   Deep-navy / cyan / violet premium layer built on existing NILGOON tokens
+   ========================================================================= */
+
+.tr-modal-gym { max-width: 640px; }
+
+/* ---- Gym classification screen ---- */
+.tg-region-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tg-region {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px;
+  min-height: 116px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.22s ease, background 0.22s ease;
+  animation: trCardIn 0.28s ease both;
+}
+.tg-region::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(130% 100% at 100% 0%, color-mix(in srgb, var(--cyan-400) 16%, transparent), transparent 62%);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  pointer-events: none;
+}
+.tg-region:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.tg-region:hover::before { opacity: 0.6; }
+.tg-region:active { transform: scale(0.985); }
+.tg-region.active {
+  border-color: var(--cyan-400);
+  background: color-mix(in srgb, var(--surface-2) 84%, var(--cyan-500));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--cyan-400) 20%, transparent),
+    0 10px 24px -14px color-mix(in srgb, var(--cyan-400) 70%, transparent);
+}
+.tg-region.active::before { opacity: 1; }
+
+.tg-region-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+.tg-region-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  line-height: 1;
+  border-radius: 13px;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--blue-500) 26%, var(--surface-2)), color-mix(in srgb, var(--cyan-400) 16%, var(--surface-2)));
+  border: 1px solid color-mix(in srgb, var(--cyan-400) 24%, var(--border));
+}
+.tg-check {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: #fff;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.tg-region.active .tg-check {
+  background: linear-gradient(135deg, var(--blue-500), var(--cyan-400));
+  border-color: transparent;
+}
+.tg-region-name { font-size: 14px; font-weight: 700; margin-top: 6px; position: relative; z-index: 1; }
+.tg-region-desc { font-size: 11.5px; line-height: 1.45; color: var(--text-muted); position: relative; z-index: 1; }
+.tg-region.active .tg-region-desc { color: var(--text-soft); }
+
+.tg-selection-line {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin: 10px 2px 14px;
+}
+.tg-selection-line:first-letter { text-transform: uppercase; }
+
+.tg-accordion-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.tg-accordion-toggle:hover { border-color: var(--border-strong); }
+.tg-acc-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.tg-chev { display: inline-block; font-size: 12px; transition: transform 0.2s ease; }
+.tg-chev.open { transform: rotate(180deg); }
+
+.tg-empty-note {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding: 12px 14px;
+  margin-top: 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+}
+
+.tg-muscle-wrap {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: trStepIn 0.22s ease both;
+}
+.tg-muscle-heading {
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cyan-400);
+  margin-bottom: 7px;
+}
+.tg-muscle-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.tg-muscle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+.tg-muscle-chip:hover { border-color: var(--border-strong); color: var(--text); }
+.tg-muscle-chip:active { transform: scale(0.97); }
+.tg-muscle-chip.active {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--cyan-400) 60%, var(--border));
+  background: color-mix(in srgb, var(--cyan-400) 16%, var(--surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cyan-400) 14%, transparent);
+}
+
+.tg-focus-title { margin-top: 22px; }
+.tg-focus-sub { font-size: 12px; color: var(--text-muted); margin: -6px 0 10px; }
+.tg-focus-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.tg-focus {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.tg-focus:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.tg-focus:active { transform: scale(0.985); }
+.tg-focus.active {
+  border-color: var(--violet-400);
+  background: color-mix(in srgb, var(--surface-2) 86%, var(--violet-400));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--violet-400) 18%, transparent),
+    0 10px 22px -14px color-mix(in srgb, var(--violet-400) 70%, transparent);
+}
+.tg-focus-icon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  border-radius: 10px;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--blue-500) 22%, var(--surface-2)), color-mix(in srgb, var(--violet-400) 16%, var(--surface-2)));
+  border: 1px solid color-mix(in srgb, var(--violet-400) 22%, var(--border));
+}
+.tg-focus-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tg-focus-name { font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+.tg-focus-desc { font-size: 10.5px; line-height: 1.4; color: var(--text-muted); }
+.tg-focus.active .tg-focus-desc { color: var(--text-soft); }
+.tg-radio {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: transparent;
+  transition: border-color 0.15s ease;
+}
+.tg-radio.active {
+  border-color: var(--violet-400);
+  background: radial-gradient(circle, var(--violet-400) 0 42%, transparent 46%);
+}
+
+.tg-secondary { margin-top: 14px; }
+.tg-secondary label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-soft);
+  margin-bottom: 6px;
+}
+.tg-secondary select { width: 100%; }
+
+/* ---- Gym metrics hero + optional fields ---- */
+.tg-metrics-hero {
+  position: relative;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--violet-400) 16%, transparent), transparent 58%),
+    linear-gradient(150deg, color-mix(in srgb, var(--blue-500) 18%, var(--surface-2)), var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--cyan-400) 26%, var(--border));
+  overflow: hidden;
+}
+.tg-mh-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tg-mh-kind {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--cyan-400);
+}
+.tg-edit-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--cyan-400);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tg-edit-link:hover { color: var(--cyan-500); }
+.tg-mh-body { font-size: 18px; font-weight: 750; margin-top: 4px; letter-spacing: -0.01em; }
+.tg-mh-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tg-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text);
+  background: color-mix(in srgb, var(--violet-400) 18%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--violet-400) 36%, var(--border));
+}
+.tg-chip.ghost {
+  background: transparent;
+  color: var(--text-soft);
+  border-color: var(--border);
+}
+.tg-optional-row { margin-bottom: 4px; }
+
+/* ---- Exercise details accordion ---- */
+.tg-exercise-wrap {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: trStepIn 0.22s ease both;
+}
+.tg-exercise {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 14px;
+  padding: 12px;
+}
+.tg-exercise-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.tg-remove {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.tg-remove:hover { color: var(--attention); border-color: color-mix(in srgb, var(--attention) 40%, var(--border)); }
+.tg-ex-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+.tg-ex-grid .field { margin-bottom: 2px; }
+.tg-ex-grid .field label { font-size: 10.5px; margin-bottom: 4px; }
+.tg-ex-grid .field input,
+.tg-ex-grid .field select { height: 38px; font-size: 12.5px; padding: 0 10px; }
+.tg-ex-name { grid-column: span 2; }
+.tg-ex-notes { grid-column: span 2; }
+.tg-add-ex { align-self: flex-start; }
+
+/* ---- Review summary (Gym) ---- */
+.tg-summary {
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--cyan-400) 22%, var(--border));
+  background:
+    radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--violet-400) 12%, transparent), transparent 58%),
+    var(--surface-2);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.tg-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.tg-summary-kind {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--cyan-400);
+}
+.tg-summary-edit { display: inline-flex; gap: 16px; }
+.tg-sum-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.tg-sum-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+.tg-sum-cell.wide { grid-column: 1 / -1; }
+.tg-sum-cell span { font-size: 10px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+.tg-sum-cell strong { font-size: 13px; font-weight: 650; color: var(--text); line-height: 1.35; }
+.tg-sum-cell .tg-load { color: var(--cyan-400); font-size: 15px; font-weight: 750; }
+.tg-sum-exercises {
+  margin-top: 12px;
+  border-top: 1px dashed var(--border);
+  padding-top: 10px;
+}
+.tg-sum-ex-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.tg-sum-ex-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 12px;
+}
+.tg-sum-ex-name { font-weight: 600; color: var(--text); }
+.tg-sum-ex-meta { color: var(--text-muted); text-align: right; }
+
+/* ---- Gym insights on Training page ---- */
+.tg-gym-section { margin-bottom: 18px; }
+.tg-gym-section-head { margin: 22px 0 12px; }
+.tg-gym-section-head h2 { font-size: 17px; letter-spacing: -0.01em; }
+.tg-gym-section-head p { font-size: 12.5px; color: var(--text-muted); margin-top: 3px; max-width: 720px; }
+
+.tg-insight-filters { margin-bottom: 14px; }
+.tg-insight-filters label {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+.tg-dist { display: flex; flex-direction: column; gap: 9px; margin-top: 4px; }
+.tg-dist-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.tg-dist-label { color: var(--text-soft); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg-dist-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.tg-dist-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--blue-500), var(--cyan-400));
+  transition: width 0.4s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.tg-dist-bar.violet i { background: linear-gradient(90deg, var(--blue-500), var(--violet-400)); }
+.tg-dist-val { color: var(--text-muted); font-size: 11px; font-weight: 600; min-width: 62px; text-align: right; }
+.tg-dist-sub {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+.tg-muscle-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tg-muscle-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-soft);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 9px;
+}
+.tg-muscle-tag b { color: var(--cyan-400); margin-left: 3px; }
+.tg-ex-row-active { background: color-mix(in srgb, var(--cyan-400) 10%, transparent) !important; }
+.tg-prog-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 16px 0 6px;
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+.tg-prog-hint { font-size: 11px; color: var(--text-muted); }
+.tr-workout-sec { font-size: 11px; color: var(--violet-400); font-weight: 600; }
+
+/* ---- Coach Gym panel ---- */
+.kg-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+.kg-summary b { color: var(--text); font-weight: 700; }
+
+@media (max-width: 559px) {
+  .tg-region-grid { gap: 8px; }
+  .tg-region { min-height: 112px; padding: 12px; }
+  .tg-focus-grid { grid-template-columns: 1fr; }
+  .tg-ex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tg-ex-name { grid-column: 1 / -1; }
+  .tg-ex-notes { grid-column: 1 / -1; }
+  .tg-sum-grid { gap: 8px; }
+  .tg-dist-row { grid-template-columns: minmax(92px, 120px) 1fr auto; }
+  .tg-insight-filters .segmented { width: 100%; }
+}
+
+/* Desktop Training Report: internal scroll with sticky header + footer */
+@media (min-width: 768px) {
+  .tr-modal {
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .tr-modal .tr-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .tr-modal .tr-foot { border-radius: 0 0 var(--radius-xl) var(--radius-xl); }
+}

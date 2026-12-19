@@ -13,6 +13,41 @@ export type SwimCategory =
   | 'Race Simulation'
   | 'Recovery';
 
+/** Gym body-area classification. `full_body` is mutually exclusive with the three individual areas. */
+export type GymBodyRegion = 'upper_body' | 'lower_body' | 'core' | 'full_body';
+/** Optional specific muscle groups for Gym sessions. */
+export type GymMuscleGroup =
+  | 'chest'
+  | 'back'
+  | 'shoulders'
+  | 'biceps'
+  | 'triceps'
+  | 'forearms'
+  | 'quadriceps'
+  | 'hamstrings'
+  | 'glutes'
+  | 'calves'
+  | 'abs'
+  | 'obliques'
+  | 'lower_back';
+/** Primary/secondary training focus for Gym sessions. */
+export type GymFocus =
+  | 'explosive_power'
+  | 'strength'
+  | 'hypertrophy'
+  | 'muscular_endurance'
+  | 'circuit_conditioning'
+  | 'general_standard';
+
+export interface GymExercise {
+  name: string;
+  muscle: GymMuscleGroup | null;
+  sets: number | null;
+  reps: number | null;
+  weightKg: number | null;
+  notes?: string;
+}
+
 export interface MorningCheck {
   id: string;
   date: ISODate;
@@ -44,6 +79,14 @@ export interface TrainingSession {
   rpe: number; // 1-10
   distanceM: number | null;
   notes?: string;
+  /** Gym-only classification metadata. Never affects Training Load. */
+  bodyRegions?: GymBodyRegion[];
+  muscleGroups?: GymMuscleGroup[];
+  trainingFocus?: GymFocus | null;
+  secondaryFocus?: GymFocus | null;
+  exerciseCount?: number | null;
+  workingSets?: number | null;
+  exerciseDetails?: GymExercise[];
   createdAt: string;
 }
 

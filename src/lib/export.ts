@@ -52,10 +52,46 @@ export function checksCsv(checks: MorningCheck[]): string {
 }
 
 export function sessionsCsv(sessions: TrainingSession[]): string {
-  const header = ['date', 'type', 'workout_category', 'duration_min', 'rpe_1_10', 'session_load_au', 'distance_m', 'notes'];
+  const header = [
+    'date',
+    'type',
+    'workout_category',
+    'duration_min',
+    'rpe_1_10',
+    'session_load_au',
+    'distance_m',
+    'body_regions',
+    'muscle_groups',
+    'training_focus',
+    'secondary_focus',
+    'exercise_count',
+    'working_sets',
+    'exercise_details',
+    'notes',
+  ];
   const rows = [...sessions]
     .sort((a, b) => (a.date < b.date ? -1 : 1))
-    .map((s) => [s.date, s.type, s.type === 'Pool' ? (s.workoutCategory ?? '') : '', s.durationMin, s.rpe, sessionLoad(s), s.distanceM, s.notes ?? '']);
+    .map((s) => [
+      s.date,
+      s.type,
+      s.type === 'Pool' ? (s.workoutCategory ?? '') : '',
+      s.durationMin,
+      s.rpe,
+      sessionLoad(s),
+      s.distanceM,
+      s.type === 'Gym' ? (s.bodyRegions ?? []).join('|') : '',
+      s.type === 'Gym' ? (s.muscleGroups ?? []).join('|') : '',
+      s.type === 'Gym' ? (s.trainingFocus ?? '') : '',
+      s.type === 'Gym' ? (s.secondaryFocus ?? '') : '',
+      s.type === 'Gym' ? (s.exerciseCount ?? '') : '',
+      s.type === 'Gym' ? (s.workingSets ?? '') : '',
+      s.type === 'Gym'
+        ? (s.exerciseDetails ?? [])
+            .map((e) => `${e.name}:${e.sets ?? ''}x${e.reps ?? ''}${e.weightKg !== null && e.weightKg !== undefined ? `@${e.weightKg}kg` : ''}`)
+            .join(' | ')
+        : '',
+      s.notes ?? '',
+    ]);
   return toCsv([header, ...rows]);
 }
 

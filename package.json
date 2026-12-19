@@ -15,7 +15,9 @@
     "test:training:rls": "python3 scripts/training_rls_test.py",
     "test:routine": "node scripts/routine_unit_test.mjs",
     "test:routine:rls": "python3 scripts/routine_rls_test.py",
-    "test:lock": "python3 scripts/check_lock_test.py"
+    "test:lock": "python3 scripts/check_lock_test.py",
+    "test:gym": "node scripts/gym_unit_test.mjs",
+    "test:gym:rls": "python3 scripts/gym_rls_test.py"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

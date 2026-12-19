@@ -90,11 +90,12 @@ t('legacy Competition maps to Pool — Race Simulation', () => {
 t('legacy Recovery maps to Pool — Recovery', () => {
   assert.equal(wc.sessionTypeLabel({ type: 'Recovery' }), 'Pool — Recovery');
 });
-t('Gym and Dryland display their own labels only', () => {
-  assert.equal(wc.sessionTypeLabel({ type: 'Gym', workoutCategory: null }), 'Gym');
+t('Gym (unclassified) and Dryland display their own labels only', () => {
+  // Gym reports now carry classification; legacy Gym rows without one show Unclassified.
+  assert.equal(wc.sessionTypeLabel({ type: 'Gym', workoutCategory: null }), 'Gym — Unclassified');
   assert.equal(wc.sessionTypeLabel({ type: 'Dryland' }), 'Dryland');
   assert.equal(wc.categoryOf({ type: 'Gym', workoutCategory: null }), null);
-  assert.equal(wc.sessionTypeLabel({ type: 'Gym', workoutCategory: 'Threshold' }), 'Gym');
+  assert.equal(wc.sessionTypeLabel({ type: 'Gym', workoutCategory: 'Threshold' }), 'Gym — Unclassified');
 });
 
 t('filters: Pool includes all Pool sessions, Gym only Gym', () => {

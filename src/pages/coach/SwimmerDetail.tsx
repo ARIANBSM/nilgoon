@@ -38,6 +38,7 @@ import {
   type ExportMeta,
 } from '../../lib/coachReports';
 import { IconDownload, IconPlus, IconTrash } from '../../components/icons';
+import { CoachGymPanel } from '../../components/coach/GymCoachPanel';
 
 function ringColor(score: number | null): string {
   const key = statusFor(score);
@@ -563,6 +564,8 @@ export function SwimmerDetail({
           </div>
         )}
       </section>
+
+      <CoachGymPanel sessions={athlete.sessions} />
 
       <section className="c-panel">
         <div className="c-panel-head" style={{ flexWrap: 'wrap' }}>

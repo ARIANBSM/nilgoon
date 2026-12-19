@@ -50,11 +50,18 @@ entry exists — nothing is interpolated across missing days.
 **Training load**
 Session-RPE logging (`duration × RPE`) with a three-type Training Report: **Pool** (then one of six
 swimming categories — Aerobic / Endurance, Threshold, Sprint / Speed, Technique / Skills, Race
-Simulation, Recovery), **Gym**, or **Dryland**. The category is stored on the session
-(`training_sessions.workout_category`) and never changes the load formula. Daily and weekly load
-charts, 7-day and 28-day rolling totals, the acute:chronic ratio with a strain flag, and a workout
-filter across the charts and history table. Old Pool sessions without a category show as
-“Pool — Uncategorized”.
+Simulation, Recovery), **Gym** (then body areas, optional specific muscles and a training focus), or
+**Dryland**. Pool categories live in `training_sessions.workout_category`; Gym classification lives
+in structured columns (`body_regions`, `muscle_groups`, `training_focus`, `secondary_focus`,
+`exercise_count`, `working_sets`, `exercise_details`). Neither changes the load formula. Gym
+credentials: multi-select body areas (Upper Body, Lower Body, Core, Full Body — selecting all three
+individual areas becomes Full Body), optional muscle groups filtered by the chosen areas, one primary
+focus plus an optional secondary focus, optional exercise-level details, and no distance field.
+Daily and weekly load charts, 7-day and 28-day rolling totals, the acute:chronic ratio with a strain
+flag, a workout filter across the charts and history table, and a Gym insights block (frequency,
+duration, body-area/focus distribution, RPE trend, weekly/monthly activity, exercise history).
+Old Pool sessions without a category show as “Pool — Uncategorized”; old Gym sessions without a
+classification show as “Gym — Unclassified” and are never assigned invented categories.
 
 **Daily Routine**
 A dedicated personal planner tab (immediately before You; notebook-and-pencil icon). Seven empty
@@ -307,6 +314,7 @@ nilgoon/
 ├── supabase/coach_access_codes.sql # Owner-issued single-use coach access codes
 ├── supabase/admin_access_codes.sql # Owner-issued single-use admin access codes
 ├── supabase/training_categories.sql # training_sessions.workout_category + constraints
+├── supabase/gym_classification.sql  # Gym body areas, muscles, focus, exercise details + constraints
 ├── supabase/morning_check_lock.sql # 10-minute edit lock on morning_checks (RLS)
 ├── supabase/daily_routine.sql      # routine_days, routine_templates, routine_prefs + RLS
 ├── src/lib/workoutCategories.ts    # Pool/Gym/Dryland meta, six swimming categories, legacy mapping
@@ -345,7 +353,14 @@ MorningCheck {
   notes?, createdAt, updatedAt
 }
 
-TrainingSession { id, date, type, durationMin, rpe 1-10, distanceM | null, notes? }
+TrainingSession {
+  id, date, type, durationMin, rpe 1-10, distanceM | null, notes?,
+  workoutCategory?,                    // Pool only — one of six swimming categories
+  bodyRegions?, muscleGroups?,         // Gym only — controlled enumerations
+  trainingFocus?, secondaryFocus?,     // Gym only — explosive_power | strength | hypertrophy |
+                                       //   muscular_endurance | circuit_conditioning | general_standard
+  exerciseCount?, workingSets?, exerciseDetails?: GymExercise[]
+}
 Profile         { fullName, birthYear, stroke, level, weeklyHours, sleepNeedHours, club }
 ```
 
@@ -369,7 +384,7 @@ data is repaired rather than crashing the app. Because all reads/writes go throu
 
 ## Accounts & authentication
 
-NILGOON requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the SQL schema, RLS policies, environment variables and deployment steps. Coach + Owner features need two additional migrations — [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) and [`supabase/owner_control.sql`](supabase/owner_control.sql) — plus the one-time Owner bootstrap (see [`OWNER_CONTROL.md`](OWNER_CONTROL.md) §2). Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time, the app shows a clearly-labelled setup screen instead of a fake login.
+NILGOON requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the SQL schema, RLS policies, environment variables and deployment steps. Coach + Owner features need two additional migrations — [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) and [`supabase/owner_control.sql`](supabase/owner_control.sql) — plus the one-time Owner bootstrap (see [`OWNER_CONTROL.md`](OWNER_CONTROL.md) §2). Gym classification needs [`supabase/gym_classification.sql`](supabase/gym_classification.sql) (idempotent, applied after `schema.sql` and `training_categories.sql`). Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time, the app shows a clearly-labelled setup screen instead of a fake login.
 
 ## Deployment
 

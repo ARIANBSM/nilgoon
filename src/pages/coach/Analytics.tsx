@@ -7,6 +7,18 @@ import { RangePicker, defaultRange, resolveRange, type RangeSel } from '../../co
 import { addDays, round, todayISO } from '../../lib/utils';
 import { buildCsv, downloadCsv, exportFilename } from '../../lib/coachReports';
 import { IconDownload } from '../../components/icons';
+import { coachHash } from '../../lib/coachNav';
+import type { GymBodyRegion, GymFocus } from '../../lib/types';
+import {
+  BODY_REGIONS,
+  GYM_FOCUSES,
+  UNCLASSIFIED,
+  gymFocusLabel,
+  gymMatchesFocus,
+  gymMatchesRegion,
+  isGymFocus,
+  isGymSession,
+} from '../../lib/gymCategories';
 
 export function Analytics({
   summaries,
@@ -20,6 +32,8 @@ export function Analytics({
   const today = todayISO();
   const [range, setRange] = useState<RangeSel>(() => defaultRange(30));
   const [group, setGroup] = useState('all');
+  const [gymRegion, setGymRegion] = useState<'all' | GymBodyRegion>('all');
+  const [gymFocus, setGymFocus] = useState<'all' | GymFocus | 'unclassified'>('all');
 
   const resolved = resolveRange(range);
   const scoped = useMemo(
@@ -87,6 +101,48 @@ export function Analytics({
     rows.push(groupSummary(summaries, null, 'No group', today));
     return rows.filter((r) => r.swimmers > 0 || data.groups.some((g) => g.id === r.groupId));
   }, [summaries, data.groups, today]);
+
+  const gymRows = useMemo(() => {
+    return scoped
+      .map((sw) => {
+        const gym = sw.sessions.filter(
+          (s) =>
+            isGymSession(s) &&
+            s.date >= resolved.from &&
+            s.date <= resolved.to &&
+            (gymRegion === 'all' || gymMatchesRegion(s, gymRegion)) &&
+            (gymFocus === 'unclassified'
+              ? !isGymFocus(s.trainingFocus)
+              : gymFocus === 'all' || gymMatchesFocus(s, gymFocus)),
+        );
+        const regionCounts = new Map<string, number>();
+        const focusCounts = new Map<string, number>();
+        let unclassified = 0;
+        for (const s of gym) {
+          for (const r of s.bodyRegions ?? []) regionCounts.set(r, (regionCounts.get(r) ?? 0) + 1);
+          if (isGymFocus(s.trainingFocus)) {
+            focusCounts.set(s.trainingFocus, (focusCounts.get(s.trainingFocus) ?? 0) + 1);
+          } else {
+            unclassified += 1;
+          }
+        }
+        // Ties resolve by first seen in date-descending order.
+        const top = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+        const topRegion = top(regionCounts);
+        const topFocus = top(focusCounts) || (unclassified === gym.length ? 'unclassified' : '');
+        return {
+          id: sw.id,
+          name: sw.name,
+          sessions: gym.length,
+          minutes: gym.reduce((a, s) => a + s.durationMin, 0),
+          avgRpe: gym.length ? round(gym.reduce((a, s) => a + s.rpe, 0) / gym.length, 1) : null,
+          topRegion: topRegion ? BODY_REGIONS.find((b) => b.id === topRegion)?.title ?? topRegion : '',
+          topFocus: topFocus === 'unclassified' ? UNCLASSIFIED : gymFocusLabel(topFocus as GymFocus),
+        };
+      })
+      .filter((r) => r.sessions > 0)
+      .sort((a, b) => b.sessions - a.sessions);
+  }, [scoped, resolved.from, resolved.to, gymRegion, gymFocus]);
 
   const groupLabel = group === 'all' ? 'All groups' : group === 'none' ? 'No group' : data.groups.find((g) => g.id === group)?.name ?? 'Group';
 
@@ -372,6 +428,83 @@ export function Analytics({
           </section>
         </>
       )}
+
+      <section className="c-panel">
+        <div className="c-panel-head" style={{ flexWrap: 'wrap' }}>
+          <div>
+            <h2>Gym training — connected swimmers</h2>
+            <div className="sub">
+              {resolved.label} · {gymRows.length} swimmer{gymRows.length === 1 ? '' : 's'} with matching Gym sessions ·
+              read-only athlete submissions
+            </div>
+          </div>
+          <div className="spacer" />
+          <select
+            className="c-select sm"
+            value={gymRegion}
+            onChange={(e) => setGymRegion(e.target.value as 'all' | GymBodyRegion)}
+            aria-label="Filter swimmers by Gym body area"
+          >
+            <option value="all">All body areas</option>
+            {BODY_REGIONS.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.title}
+              </option>
+            ))}
+          </select>
+          <select
+            className="c-select sm"
+            value={gymFocus}
+            onChange={(e) => setGymFocus(e.target.value as 'all' | GymFocus | 'unclassified')}
+            aria-label="Filter swimmers by Gym focus"
+          >
+            <option value="all">All training focuses</option>
+            {GYM_FOCUSES.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.title}
+              </option>
+            ))}
+            <option value="unclassified">{UNCLASSIFIED}</option>
+          </select>
+        </div>
+        {gymRows.length === 0 ? (
+          <div className="c-empty" style={{ padding: 22 }}>
+            No connected swimmer has Gym sessions matching this selection in the chosen range.
+          </div>
+        ) : (
+          <div className="c-table-wrap cardify">
+            <table className="ctable responsive compact">
+              <thead>
+                <tr>
+                  <th>Swimmer</th>
+                  <th>Gym sessions</th>
+                  <th>Total duration</th>
+                  <th>Avg RPE</th>
+                  <th>Most-trained body area</th>
+                  <th>Most-used focus</th>
+                </tr>
+              </thead>
+              <tbody>
+                {gymRows.map((r) => (
+                  <tr key={r.id} onClick={() => actions.navigate(coachHash('athlete', r.id))} style={{ cursor: 'pointer' }}>
+                    <td data-label="Swimmer">
+                      <b>{r.name}</b>
+                    </td>
+                    <td data-label="Gym sessions">{r.sessions}</td>
+                    <td data-label="Total duration">{r.minutes.toLocaleString()} min</td>
+                    <td data-label="Avg RPE">{r.avgRpe ?? '—'}</td>
+                    <td data-label="Most-trained body area">{r.topRegion || '—'}</td>
+                    <td data-label="Most-used focus">{r.topFocus || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="c-chart-note">
+          Filters apply to connected swimmers only. Tap a row to open that swimmer’s Gym history.
+        </div>
+      </section>
 
       <section className="c-panel">
         <div className="c-panel-head">
