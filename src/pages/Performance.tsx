@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { NilgoonData, ISODate, MetricScore } from '../lib/types';
 import { buildDailyReport, readinessSeries } from '../lib/scoring';
-import { dateRange, todayISO, relativeDay, round, statusLabel, STATUS_COLOR, STATUS_BANDS, fmtDuration, baselineSampleCount, MIN_BASELINE_SAMPLES } from '../lib/utils';
+import { addDays, dateRange, todayISO, relativeDay, round, statusLabel, STATUS_COLOR, STATUS_BANDS, fmtDuration, baselineSampleCount, MIN_BASELINE_SAMPLES } from '../lib/utils';
 import { Card, CardHead, ScoreTile, Ring, Segmented, Empty, Bar } from '../components/ui';
 import { Chart } from '../components/charts';
 import { IconInfo, IconPlus, IconCheck } from '../components/icons';
@@ -16,12 +16,10 @@ export function Performance({ data, onOpenCheck }: { data: NilgoonData; onOpenCh
   const dates = useMemo(() => dateRange(today, range), [today, range]);
   const series = useMemo(() => readinessSeries(data.checks, data.sessions, data.profile, dates), [data, dates]);
 
+  // Day picker only offers Today and Yesterday (no older days).
   const availableDates = useMemo(() => {
     const set = new Set(data.checks.map((c) => c.date));
-    return Array.from({ length: 14 }, (_, i) => {
-      const d = dateRange(today, 14)[13 - i];
-      return { date: d, has: set.has(d) };
-    }).reverse();
+    return [today, addDays(today, -1)].map((d) => ({ date: d, has: set.has(d) }));
   }, [data.checks, today]);
 
   // Baseline eligibility comes from lib/utils.baselineSampleCount, the same
