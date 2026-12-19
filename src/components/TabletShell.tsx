@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Route } from '../lib/nav';
 import { NAV, TITLES, type NavEntry } from '../lib/nav';
-import { IconPlus, IconSun, IconMoon, IconSearch } from './icons';
+import { IconPlus, IconSun, IconMoon, IconSearch, IconMenu } from './icons';
+import { PanelDrawer } from './PanelDrawer';
+import type { MyAccount } from '../lib/roles';
 import teamMark from '../assets/nilgoon-mark.png';
 
 /** Tablet shell: icon rail on the left, roomier content column on the right. */
@@ -16,6 +18,9 @@ export function TabletShell({
   children,
   dateLabel,
   nav = NAV,
+  account,
+  email,
+  onOpenPanel,
 }: {
   route: Route;
   nav?: NavEntry[];
@@ -27,7 +32,11 @@ export function TabletShell({
   onOpenSearch: () => void;
   children: ReactNode;
   dateLabel: string;
+  account: MyAccount;
+  email: string;
+  onOpenPanel: (path: string) => void;
 }) {
+  const [panelsOpen, setPanelsOpen] = useState(false);
   return (
     <div className="app-shell-tablet">
       <aside className="t-rail">
@@ -64,6 +73,17 @@ export function TabletShell({
           <button className="icon-btn" onClick={onToggleTheme} aria-label="Toggle colour theme">
             {theme === 'light' ? <IconMoon size={16} /> : <IconSun size={16} />}
           </button>
+          <button
+            type="button"
+            className="icon-btn m-menu-btn"
+            onClick={() => setPanelsOpen(true)}
+            aria-label="Open panels menu"
+            aria-haspopup="dialog"
+            aria-expanded={panelsOpen}
+            title="Panels menu"
+          >
+            <IconMenu size={18} />
+          </button>
           <button className="btn btn-primary btn-sm" onClick={onOpenCheck}>
             <IconPlus size={15} />
             {hasToday ? 'Edit check' : 'Morning Check'}
@@ -73,6 +93,14 @@ export function TabletShell({
           {children}
         </div>
       </div>
+      <PanelDrawer
+        open={panelsOpen}
+        onClose={() => setPanelsOpen(false)}
+        account={account}
+        email={email}
+        current={route === 'admin' ? 'admin' : route === 'dashboard' ? 'dashboard' : null}
+        onNavigate={onOpenPanel}
+      />
     </div>
   );
 }

@@ -24,6 +24,7 @@ import { MorningCheckModal } from './components/MorningCheckModal';
 import { MobileShell } from './components/MobileShell';
 import { TabletShell } from './components/TabletShell';
 import { CommandPalette } from './components/CommandPalette';
+import { PanelDrawer } from './components/PanelDrawer';
 import { AuthScreen, ResetPasswordScreen, SetupRequired } from './components/AuthScreen';
 import { Dashboard } from './pages/Dashboard';
 import { CoachConnect } from './pages/CoachConnect';
@@ -32,7 +33,7 @@ import { CoachCodeForm } from './components/CoachCodeForm';
 import { parseCoachHash } from './lib/coachNav';
 import { parseOwnerHash, ownerHash } from './lib/ownerNav';
 import { fetchMyAccount, ATHLETE_ACCOUNT, type MyAccount } from './lib/roles';
-import { IconPlus, IconSun, IconMoon, IconSearch, IconCheck, IconSparkle, IconArrowUp } from './components/icons';
+import { IconPlus, IconSun, IconMoon, IconSearch, IconCheck, IconSparkle, IconArrowUp, IconMenu } from './components/icons';
 import teamMark from './assets/nilgoon-mark.png';
 
 const Performance = lazy(() => import('./pages/Performance').then((m) => ({ default: m.Performance })));
@@ -408,6 +409,7 @@ function AuthedApp({
   const [modalDate, setModalDate] = useState(todayISO());
   const [existing, setExisting] = useState<MorningCheck | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [panelsOpen, setPanelsOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [showTop, setShowTop] = useState(false);
   const [migration, setMigration] = useState<NilgoonData | null>(null);
@@ -882,6 +884,17 @@ function AuthedApp({
               >
                 {data.settings.theme === 'light' ? <IconMoon size={16} /> : <IconSun size={16} />}
               </button>
+              <button
+                type="button"
+                className="icon-btn m-menu-btn"
+                onClick={() => setPanelsOpen(true)}
+                aria-label="Open panels menu"
+                aria-haspopup="dialog"
+                aria-expanded={panelsOpen}
+                title="Panels menu"
+              >
+                <IconMenu size={18} />
+              </button>
               <button className="btn btn-primary btn-sm" onClick={() => openCheck()}>
                 <IconPlus size={15} />
                 {hasToday ? 'Edit check' : 'Morning Check'}
@@ -897,6 +910,15 @@ function AuthedApp({
   return (
     <>
       {chrome}
+
+      <PanelDrawer
+        open={panelsOpen}
+        onClose={() => setPanelsOpen(false)}
+        account={account}
+        email={user.email ?? ''}
+        current={route === 'admin' ? 'admin' : route === 'dashboard' ? 'dashboard' : null}
+        onNavigate={(path: string) => navigate(path)}
+      />
 
       <MorningCheckModal
         open={modalOpen}
