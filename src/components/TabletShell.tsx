@@ -84,10 +84,12 @@ export function TabletShell({
           >
             <IconMenu size={18} />
           </button>
-          <button className="btn btn-primary btn-sm" onClick={onOpenCheck}>
-            <IconPlus size={15} />
-            {hasToday ? 'Edit check' : 'Morning Check'}
-          </button>
+          {!hasToday && (
+            <button className="btn btn-primary btn-sm" onClick={onOpenCheck}>
+              <IconPlus size={15} />
+              Morning Check
+            </button>
+          )}
         </header>
         <div className="t-body" key={route}>
           {children}

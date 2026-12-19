@@ -895,10 +895,12 @@ function AuthedApp({
               >
                 <IconMenu size={18} />
               </button>
-              <button className="btn btn-primary btn-sm" onClick={() => openCheck()}>
-                <IconPlus size={15} />
-                {hasToday ? 'Edit check' : 'Morning Check'}
-              </button>
+              {!hasToday && (
+                <button className="btn btn-primary btn-sm" onClick={() => openCheck()}>
+                  <IconPlus size={15} />
+                  Morning Check
+                </button>
+              )}
             </div>
           </header>
 

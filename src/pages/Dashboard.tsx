@@ -109,9 +109,11 @@ export function Dashboard({
           <button className="btn btn-ghost" onClick={() => onNavigate('performance')}>
             Performance <IconArrowRight size={15} />
           </button>
-          <button className="btn btn-primary" onClick={() => onOpenCheck()}>
-            <IconPlus size={15} /> {report.entry ? 'Edit today' : 'Morning Check'}
-          </button>
+          {!report.entry && (
+            <button className="btn btn-primary" onClick={() => onOpenCheck()}>
+              <IconPlus size={15} /> Morning Check
+            </button>
+          )}
         </div>
       </div>
 
