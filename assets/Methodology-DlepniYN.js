@@ -1,4 +1,4 @@
-import{K as e,Ut as t,q as n}from"./index-0BAxLNJa.js";var r=t(),i=[{title:`1 · What NILGOON computes`,body:`Six scores, all on a 0–100 scale where higher is better:
+import{K as e,Ut as t,q as n}from"./index-3k1VaWXz.js";var r=t(),i=[{title:`1 · What NILGOON computes`,body:`Six scores, all on a 0–100 scale where higher is better:
 · Sleep — duration vs your personal need, quality, continuity
 · Fatigue — inverted perceived fatigue, adjusted for your baseline
 · Stress — inverted perceived stress, adjusted for your baseline
