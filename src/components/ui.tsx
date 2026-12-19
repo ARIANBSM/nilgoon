@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { IconChevronDown } from './icons';
 import type { StatusKey } from '../lib/types';
 import { STATUS_COLOR, statusFor, statusLabel, round } from '../lib/utils';
 
@@ -15,6 +16,59 @@ export function Card({
     <div className={`card ${className}`} style={style}>
       {children}
     </div>
+  );
+}
+
+/** Card whose header toggles an animated dropdown body (starts collapsed). */
+export function CollapsibleCard({
+  title,
+  sub,
+  count,
+  right,
+  defaultOpen = false,
+  style,
+  children,
+}: {
+  title: string;
+  sub?: string;
+  count?: number | string;
+  right?: ReactNode;
+  defaultOpen?: boolean;
+  style?: React.CSSProperties;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const autoId = useId();
+  const bodyId = `collapse-${autoId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  return (
+    <Card style={style}>
+      <div className="card-toggle-row">
+        <button
+          type="button"
+          className="card-toggle"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-controls={bodyId}
+        >
+          <span className="card-toggle-text">
+            <span className="card-toggle-title">{title}</span>
+            {sub && <span className="sub">{sub}</span>}
+          </span>
+          <span className="card-toggle-right">
+            {count !== undefined && <span className="card-toggle-count">{count}</span>}
+            <span className="card-toggle-chev" aria-hidden="true">
+              <IconChevronDown size={17} />
+            </span>
+          </span>
+        </button>
+        {right && <div className="card-toggle-extra">{right}</div>}
+      </div>
+      <div id={bodyId} className={`collapse-body ${open ? 'open' : ''}`}>
+        <div className="collapse-inner">
+          <div className="collapse-content">{children}</div>
+        </div>
+      </div>
+    </Card>
   );
 }
 

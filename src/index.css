@@ -2561,3 +2561,12 @@ html[data-motion='reduced'] *::after {
   .card-toggle { min-height: 44px; }
   .card-toggle-chev { width: 36px; height: 36px; border-radius: 11px; }
 }
+
+/* Collapsible card header row with an optional right-hand action */
+.card-toggle-row { display: flex; align-items: center; gap: 10px; }
+.card-toggle-row .card-toggle { flex: 1 1 auto; min-width: 0; }
+.card-toggle-extra { flex: 0 0 auto; }
+.card-toggle-extra .btn { height: 32px; }
+@media (max-width: 640px) {
+  .card-toggle-extra .btn { padding: 0 10px; font-size: 12px; }
+}

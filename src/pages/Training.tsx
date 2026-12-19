@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { NilgoonData, TrainingSession, ISODate } from '../lib/types';
 import { dateRange, todayISO, sessionLoad, addDays, round, relativeDay, fmtShort } from '../lib/utils';
-import { Card, CardHead, Empty, Bar, Segmented, StatusPill } from '../components/ui';
+import { Card, CardHead, CollapsibleCard, Empty, Bar, Segmented, StatusPill } from '../components/ui';
 import { BarChart, Chart } from '../components/charts';
-import { IconPlus, IconTrash, IconEdit, IconDumbbell, IconChevronDown } from '../components/icons';
+import { IconPlus, IconTrash, IconEdit, IconDumbbell } from '../components/icons';
 import { TrainingReportModal } from '../components/TrainingReportModal';
 import {
   TRAINING_FILTER_OPTIONS,
@@ -25,7 +25,6 @@ export function Training({
   const [editing, setEditing] = useState<TrainingSession | null>(null);
   const [range, setRange] = useState<7 | 30 | 90>(30);
   const [filter, setFilter] = useState('all');
-  const [sessionsOpen, setSessionsOpen] = useState(false);
 
   const today = todayISO();
   const dates = useMemo(() => dateRange(today, range), [today, range]);
@@ -184,32 +183,15 @@ export function Training({
         </Card>
       </div>
 
-      <Card>
-        <button
-          type="button"
-          className="card-toggle"
-          onClick={() => setSessionsOpen((o) => !o)}
-          aria-expanded={sessionsOpen}
-          aria-controls="recent-sessions-body"
-        >
-          <span className="card-toggle-text">
-            <span className="card-toggle-title">Recent sessions</span>
-            <span className="sub">
-              {filter === 'all'
-                ? `${data.sessions.length} logged in total`
-                : `${filtered.length} of ${data.sessions.length} sessions · ${filterLabel}`}
-            </span>
-          </span>
-          <span className="card-toggle-right">
-            <span className="card-toggle-count">{recent.length}</span>
-            <span className="card-toggle-chev" aria-hidden="true">
-              <IconChevronDown size={17} />
-            </span>
-          </span>
-        </button>
-        <div id="recent-sessions-body" className={`collapse-body ${sessionsOpen ? 'open' : ''}`}>
-          <div className="collapse-inner">
-            <div className="collapse-content">
+      <CollapsibleCard
+        title="Recent sessions"
+        sub={
+          filter === 'all'
+            ? `${data.sessions.length} logged in total`
+            : `${filtered.length} of ${data.sessions.length} sessions · ${filterLabel}`
+        }
+        count={recent.length}
+      >
         {recent.length === 0 ? (
           data.sessions.length > 0 ? (
             <Empty
@@ -301,10 +283,7 @@ export function Training({
             ~0.8 usually means a taper or reduced availability. Treat it as a flag, not a diagnosis.
           </span>
         </div>
-            </div>
-          </div>
-        </div>
-      </Card>
+      </CollapsibleCard>
 
       <TrainingReportModal
         open={reportOpen}

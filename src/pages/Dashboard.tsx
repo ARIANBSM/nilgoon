@@ -12,7 +12,7 @@ import {
   fmtShort,
   fmtClock,
 } from '../lib/utils';
-import { Card, CardHead, Ring, Segmented, Empty, StatusPill } from '../components/ui';
+import { Card, CardHead, CollapsibleCard, Ring, Segmented, Empty, StatusPill } from '../components/ui';
 import { Chart } from '../components/charts';
 import { IconPlus, IconArrowRight, IconMoon, IconPulse, IconCheck } from '../components/icons';
 import { TrainingReportModal } from '../components/TrainingReportModal';
@@ -322,16 +322,15 @@ export function Dashboard({
           )}
         </Card>
 
-        <Card>
-          <CardHead
-            title="Daily performance history"
-            sub="Most recent entries"
-            right={
-              <button className="btn btn-subtle btn-sm" onClick={() => onNavigate('history')}>
-                All entries
-              </button>
-            }
-          />
+        <CollapsibleCard
+          title="Daily performance history"
+          sub={`${recent.length} most recent entries`}
+          right={
+            <button className="btn btn-subtle btn-sm" onClick={() => onNavigate('history')}>
+              All entries
+            </button>
+          }
+        >
           {recent.length === 0 ? (
             <Empty title="Nothing recorded yet" body="Entries appear here as you complete morning checks." />
           ) : (
@@ -368,7 +367,7 @@ export function Dashboard({
               ))}
             </div>
           )}
-        </Card>
+        </CollapsibleCard>
       </div>
 
       <TrainingReportModal

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { NilgoonData, MorningCheck, ISODate } from '../lib/types';
 import { buildDailyReport } from '../lib/scoring';
 import { dateRange, todayISO, relativeDay, fmtDuration, fmtShort, round, statusLabel, STATUS_COLOR, fmtWeekday } from '../lib/utils';
-import { Card, CardHead, Empty, StatusPill, Segmented } from '../components/ui';
+import { CollapsibleCard, Empty, StatusPill, Segmented } from '../components/ui';
 import { IconEdit, IconTrash, IconPlus, IconDownload } from '../components/icons';
 import { checksCsv, download, stamp } from '../lib/export';
 
@@ -27,6 +27,8 @@ export function History({
       .map((c) => ({ check: c, report: buildDailyReport(c.date, data.checks, data.sessions, data.profile) }))
       .sort((a, b) => (a.check.date < b.check.date ? 1 : -1));
   }, [data, range]);
+
+  const noteRows = rows.filter((r) => r.check.notes);
 
   const avg = (fn: (r: ReturnType<typeof buildDailyReport>) => number | null) => {
     const vals = rows.map((r) => fn(r.report)).filter((v): v is number => v !== null);
@@ -87,8 +89,7 @@ export function History({
         />
       </div>
 
-      <Card>
-        <CardHead title="Daily entries" sub={`${rows.length} records`} />
+      <CollapsibleCard title="Daily entries" sub={`${rows.length} records`} count={rows.length}>
         {rows.length === 0 ? (
           <Empty
             title="No entries in this range"
@@ -161,17 +162,19 @@ export function History({
             </table>
           </div>
         )}
-      </Card>
+      </CollapsibleCard>
 
-      <Card style={{ marginTop: 16 }}>
-        <CardHead title="Day-by-day notes" sub="Optional remarks you added with each check" />
-        {rows.filter((r) => r.check.notes).length === 0 ? (
+      <CollapsibleCard
+        title="Day-by-day notes"
+        sub="Optional remarks you added with each check"
+        count={noteRows.length}
+        style={{ marginTop: 16 }}
+      >
+        {noteRows.length === 0 ? (
           <div className="hint">No notes recorded in this range.</div>
         ) : (
           <div className="list">
-            {rows
-              .filter((r) => r.check.notes)
-              .map((r) => (
+            {noteRows.map((r) => (
                 <div key={r.check.id} className="list-row" style={{ alignItems: 'flex-start' }}>
                   <div className="row-date">
                     <div className="d1">{relativeDay(r.check.date)}</div>
@@ -183,7 +186,7 @@ export function History({
               ))}
           </div>
         )}
-      </Card>
+      </CollapsibleCard>
     </>
   );
 }
