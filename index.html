@@ -2,7 +2,9 @@
 <html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./favicon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#070d19" />
@@ -63,7 +65,7 @@
         display: grid; place-items: center; box-shadow: 0 16px 40px rgba(14, 165, 233, .28);
         animation: boot-float 2.4s ease-in-out infinite;
       }
-      .boot-mark svg { width: 46px; height: 46px; }
+      .boot-mark img { width: 52px; height: 52px; border-radius: 14px; display: block; }
       .boot-name { font-size: 21px; font-weight: 800; letter-spacing: .22em; padding-left: .22em; margin-top: 4px; }
       .boot-sub { font-size: 9.5px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; opacity: .55; }
       .boot-bar { width: 132px; height: 3px; border-radius: 999px; overflow: hidden; background: rgba(148, 180, 220, .18); margin-top: 10px; }
@@ -81,10 +83,7 @@
   <body>
     <div id="boot" role="status" aria-label="Loading NILGOON">
       <div class="boot-mark" aria-hidden="true">
-        <svg viewBox="0 0 48 48" fill="none">
-          <path d="M10 33c4.5-1.6 7-5.2 8.4-10.6C20.2 16.2 23.4 12 28 12c3.2 0 5.2 2.2 5.2 5.4 0 4.4-3.2 8.6-8.2 11.2" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round"/>
-          <path d="M11 36c5.5 0 8.5-2.2 11-3.8 2.4 1.6 5.5 3.8 11 3.8" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity=".9"/>
-        </svg>
+        <img src="./favicon-192.png" alt="" width="52" height="52" />
       </div>
       <div class="boot-name">NILGOON</div>
       <div class="boot-sub">Swimmer Monitoring</div>
