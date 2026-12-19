@@ -2245,3 +2245,250 @@ html[data-motion='reduced'] *::after {
   .auth-eye { height: 36px; }
   .auth-loading { padding: 20px; }
 }
+
+/* =========================================================================
+   Training Report v2 — 3 main types + swimming workout categories
+   ========================================================================= */
+.tr-modal-wide { max-width: 620px; }
+
+.tr-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tr-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-soft);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+  max-width: 60%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.tr-crumb:hover { border-color: var(--border-strong); color: var(--text); }
+
+.tr-step { animation: trStepIn 0.22s ease both; }
+@keyframes trStepIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* --- Screen 1: Pool · Gym · Dryland --- */
+.tr-type-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tr-type-grid-3 .tr-type:last-child:nth-child(odd) {
+  grid-column: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 0;
+}
+.tr-type-grid-3 .tr-type:last-child:nth-child(odd) .tr-type-name { margin-top: 8px; }
+.tr-type-grid-3 .tr-type:last-child:nth-child(odd) .tr-type-desc { margin-left: 0; }
+
+.tr-type-grid-3 .tr-type {
+  min-height: 112px;
+  position: relative;
+  overflow: hidden;
+}
+.tr-type-grid-3 .tr-type::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--cyan-400) 14%, transparent), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.tr-type-grid-3 .tr-type.active::after { opacity: 1; }
+.tr-type-hint {
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--cyan-400);
+  margin-top: 3px;
+}
+
+/* --- Screen 2: six swimming categories --- */
+.tr-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tr-cat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 14px;
+  min-height: 118px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  animation: trCardIn 0.3s ease both;
+  transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.22s ease, background 0.22s ease;
+}
+.tr-cat:nth-child(2) { animation-delay: 0.03s; }
+.tr-cat:nth-child(3) { animation-delay: 0.06s; }
+.tr-cat:nth-child(4) { animation-delay: 0.09s; }
+.tr-cat:nth-child(5) { animation-delay: 0.12s; }
+.tr-cat:nth-child(6) { animation-delay: 0.15s; }
+@keyframes trCardIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+.tr-cat::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(130% 100% at 100% 0%, color-mix(in srgb, var(--cyan-400) 16%, transparent), transparent 62%);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  pointer-events: none;
+}
+.tr-cat:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.tr-cat:hover::before { opacity: 0.6; }
+.tr-cat:active { transform: scale(0.985); }
+.tr-cat.active {
+  border-color: var(--cyan-400);
+  background: color-mix(in srgb, var(--surface-2) 84%, var(--cyan-500));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--cyan-400) 20%, transparent),
+    0 10px 24px -14px color-mix(in srgb, var(--cyan-400) 70%, transparent);
+}
+.tr-cat.active::before { opacity: 1; }
+
+.tr-cat-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 4px;
+  position: relative;
+  z-index: 1;
+}
+
+.tr-cat-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  line-height: 1;
+  border-radius: 13px;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--blue-500) 26%, var(--surface-2)), color-mix(in srgb, var(--cyan-400) 16%, var(--surface-2)));
+  border: 1px solid color-mix(in srgb, var(--cyan-400) 24%, var(--border));
+  transition: transform 0.2s ease;
+}
+.tr-cat.active .tr-cat-icon { transform: scale(1.05); }
+
+.tr-cat-num {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.tr-cat.active .tr-cat-num {
+  background: linear-gradient(135deg, var(--blue-500), var(--cyan-400));
+  border-color: transparent;
+  color: #fff;
+}
+
+.tr-cat-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+  position: relative;
+  z-index: 1;
+}
+.tr-cat-desc {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  position: relative;
+  z-index: 1;
+}
+.tr-cat.active .tr-cat-desc { color: var(--text-soft); }
+
+/* --- Selected workout chip on the metrics screen --- */
+.tr-picked {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--cyan-400) 28%, var(--border));
+  background: color-mix(in srgb, var(--surface-2) 82%, var(--cyan-500));
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+.tr-picked strong { font-weight: 650; color: var(--text); }
+
+/* --- History filter + workout labels --- */
+.tr-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.tr-filter-row label { font-size: 12px; font-weight: 650; color: var(--text-soft); }
+.tr-filter-select {
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  max-width: 100%;
+}
+.tr-filter-count { font-size: 11.5px; color: var(--text-muted); }
+
+.tr-workout { display: inline-flex; align-items: baseline; flex-wrap: wrap; }
+.tr-workout-main { font-weight: 650; color: var(--text); }
+.tr-workout-sep { color: var(--text-muted); white-space: pre; }
+.tr-workout-cat { color: var(--text-soft); font-weight: 550; }
+.tr-workout-cat.muted { color: var(--text-muted); font-style: italic; font-weight: 500; }
+
+@media (max-width: 559px) {
+  .tr-type-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tr-type-grid-3 .tr-type:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    min-height: 0;
+  }
+  .tr-type-grid-3 .tr-type:last-child:nth-child(odd) .tr-type-name { margin-top: 0; }
+  .tr-type-grid-3 .tr-type:last-child:nth-child(odd) .tr-type-desc { margin-left: auto; }
+  .tr-type-grid-3 .tr-type { min-height: 96px; padding: 13px; }
+  .tr-type-grid-3 .tr-type-hint { flex-basis: 100%; margin-top: 0; }
+}

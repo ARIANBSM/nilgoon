@@ -48,8 +48,13 @@ quality, resting HR, fatigue/stress and recovery over 7 / 30 / 90 days. Charts d
 entry exists — nothing is interpolated across missing days.
 
 **Training load**
-Session-RPE logging (`duration × RPE`), daily and weekly load charts, 7-day and 28-day rolling
-totals and the acute:chronic ratio with a strain flag.
+Session-RPE logging (`duration × RPE`) with a three-type Training Report: **Pool** (then one of six
+swimming categories — Aerobic / Endurance, Threshold, Sprint / Speed, Technique / Skills, Race
+Simulation, Recovery), **Gym**, or **Dryland**. The category is stored on the session
+(`training_sessions.workout_category`) and never changes the load formula. Daily and weekly load
+charts, 7-day and 28-day rolling totals, the acute:chronic ratio with a strain flag, and a workout
+filter across the charts and history table. Old Pool sessions without a category show as
+“Pool — Uncategorized”.
 
 **History**
 Every entry in a sortable table with per-day readiness, inline edit, per-entry delete and CSV
@@ -217,10 +222,12 @@ npm run lint         # oxlint
 ### Running the tests
 
 ```bash
-node scripts/coach_unit_test.mjs   # 28 pure-logic tests (alerts, summaries, aggregates, CSV, routes, nav)
-npm run build                      # type-check + production build
-python3 scripts/owner_rls_test.py  # 88 live Owner/role/suspension/audit checks
-python3 scripts/coach_rls_test.py  # 55 live coach-workflow RLS checks
+node scripts/coach_unit_test.mjs      # 28 pure-logic tests (alerts, summaries, aggregates, CSV, routes, nav)
+node scripts/training_unit_test.mjs   # 21 tests: six Pool categories, legacy mapping, filters, unchanged load
+npm run build                         # type-check + production build
+python3 scripts/owner_rls_test.py     # 112 live Owner/role/suspension/audit/coach-code checks
+python3 scripts/coach_rls_test.py     # 55 live coach-workflow RLS checks
+python3 scripts/training_rls_test.py  # 15 live training-category persistence/constraint checks
 # (live scripts need .env.local + a Supabase Management API token kept outside the repo)
 ```
 
@@ -283,11 +290,16 @@ nilgoon/
 ├── src/coach.css · src/owner.css   # coach + owner design system additions
 ├── supabase/coach_dashboard.sql    # connections, invitations, notes, alerts, RLS
 ├── supabase/owner_control.sql      # roles, Owner bootstrap, suspension, audit, settings, RLS
+├── supabase/coach_access_codes.sql # Owner-issued single-use coach access codes
+├── supabase/training_categories.sql # training_sessions.workout_category + constraints
+├── src/lib/workoutCategories.ts    # Pool/Gym/Dryland meta, six swimming categories, legacy mapping
 ├── COACH_DASHBOARD.md              # coach dashboard technical reference
 ├── OWNER_CONTROL.md                # Owner panel & role model technical reference
 ├── scripts/coach_unit_test.mjs     # pure logic tests (node)
+├── scripts/training_unit_test.mjs  # training category/load tests (node)
 ├── scripts/owner_rls_test.py       # live Owner/role/security checks
 ├── scripts/coach_rls_test.py       # live coach-workflow RLS checks
+├── scripts/training_rls_test.py    # live training category persistence checks
 ├── vite.config.ts                  # base: './' → works on project pages and custom domains
 ├── tsconfig*.json
 └── package.json

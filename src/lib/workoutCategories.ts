@@ -1,0 +1,176 @@
+import type { MainSessionType, SessionType, SwimCategory, TrainingSession } from './types';
+
+/* ------------------------------------------------------------------------- */
+/* Top-level training types (Screen 1)                                       */
+/* ------------------------------------------------------------------------- */
+
+export interface MainTypeMeta {
+  type: MainSessionType;
+  icon: string;
+  label: string;
+  desc: string;
+}
+
+export const MAIN_TYPES: MainTypeMeta[] = [
+  { type: 'Pool', icon: '🏊', label: 'Pool', desc: 'Swimming session' },
+  { type: 'Gym', icon: '🏋️', label: 'Gym', desc: 'Strength work' },
+  { type: 'Dryland', icon: '🤸', label: 'Dryland', desc: 'Conditioning' },
+];
+
+/* ------------------------------------------------------------------------- */
+/* Swimming workout categories (Screen 2 — Pool only)                        */
+/* ------------------------------------------------------------------------- */
+
+export interface SwimCategoryMeta {
+  id: SwimCategory;
+  num: string;
+  icon: string;
+  title: SwimCategory;
+  desc: string;
+}
+
+export const SWIM_CATEGORIES: SwimCategoryMeta[] = [
+  {
+    id: 'Aerobic / Endurance',
+    num: '01',
+    icon: '🌊',
+    title: 'Aerobic / Endurance',
+    desc: 'Aerobic conditioning and swimming endurance.',
+  },
+  {
+    id: 'Threshold',
+    num: '02',
+    icon: '🔥',
+    title: 'Threshold',
+    desc: 'Threshold training and sustained high-intensity swimming.',
+  },
+  {
+    id: 'Sprint / Speed',
+    num: '03',
+    icon: '⚡',
+    title: 'Sprint / Speed',
+    desc: 'Sprint speed, acceleration, and maximum swimming speed.',
+  },
+  {
+    id: 'Technique / Skills',
+    num: '04',
+    icon: '🎯',
+    title: 'Technique / Skills',
+    desc: 'Stroke technique, drills, starts, turns, and swimming efficiency.',
+  },
+  {
+    id: 'Race Simulation',
+    num: '05',
+    icon: '🏁',
+    title: 'Race Simulation',
+    desc: 'Race pace, race preparation, and simulated competition sessions.',
+  },
+  {
+    id: 'Recovery',
+    num: '06',
+    icon: '🧘',
+    title: 'Recovery',
+    desc: 'Easy swimming, active recovery, and low-intensity sessions.',
+  },
+];
+
+export const UNCATEGORIZED = 'Uncategorized';
+
+export function isSwimCategory(v: unknown): v is SwimCategory {
+  return typeof v === 'string' && SWIM_CATEGORIES.some((c) => c.id === v);
+}
+
+export function swimCategoryMeta(id: string | null | undefined): SwimCategoryMeta | undefined {
+  return SWIM_CATEGORIES.find((c) => c.id === id);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Display + legacy mapping                                                  */
+/* ------------------------------------------------------------------------- */
+
+type SessionLike = Pick<TrainingSession, 'type'> & { workoutCategory?: SwimCategory | null };
+
+/** Main category for any record, including legacy Competition / Recovery rows. */
+export function mainTypeOf(s: Pick<TrainingSession, 'type'>): MainSessionType {
+  const t: SessionType = s.type;
+  if (t === 'Gym' || t === 'Dryland') return t;
+  // Pool + legacy Competition / Recovery all belong to Pool.
+  return 'Pool';
+}
+
+/**
+ * Swimming category, or null for non-Pool records.
+ * Legacy top-level Competition / Recovery rows map to their semantic Pool
+ * categories; old Pool rows without a category stay null (shown as Uncategorized).
+ */
+export function categoryOf(s: SessionLike): SwimCategory | null {
+  if (s.type === 'Pool') return isSwimCategory(s.workoutCategory) ? s.workoutCategory : null;
+  if (s.type === 'Competition') return 'Race Simulation';
+  if (s.type === 'Recovery') return 'Recovery';
+  return null;
+}
+
+export function sessionTypeParts(s: SessionLike): {
+  main: MainSessionType;
+  category: SwimCategory | null;
+  uncategorized: boolean;
+  label: string;
+} {
+  const main = mainTypeOf(s);
+  if (main !== 'Pool') return { main, category: null, uncategorized: false, label: main };
+  const category = categoryOf(s);
+  return {
+    main,
+    category,
+    uncategorized: category === null,
+    label: `Pool — ${category ?? UNCATEGORIZED}`,
+  };
+}
+
+/** Compact label used in tables, CSV, command palette and summaries. */
+export function sessionTypeLabel(s: SessionLike): string {
+  return sessionTypeParts(s).label;
+}
+
+/** Value used by the training-history filter. */
+export function trainingFilterValue(s: SessionLike): string {
+  const parts = sessionTypeParts(s);
+  if (parts.main !== 'Pool') return parts.main;
+  return `Pool:${parts.category ?? UNCATEGORIZED}`;
+}
+
+export interface TrainingFilterOption {
+  value: string;
+  label: string;
+}
+
+export const TRAINING_FILTER_OPTIONS: TrainingFilterOption[] = [
+  { value: 'all', label: 'All workouts' },
+  { value: 'Pool', label: 'Pool — all swimming' },
+  ...SWIM_CATEGORIES.map((c) => ({ value: `Pool:${c.id}`, label: `Pool — ${c.id}` })),
+  { value: `Pool:${UNCATEGORIZED}`, label: `Pool — ${UNCATEGORIZED}` },
+  { value: 'Gym', label: 'Gym' },
+  { value: 'Dryland', label: 'Dryland' },
+];
+
+export function matchesTrainingFilter(s: SessionLike, filter: string): boolean {
+  if (!filter || filter === 'all') return true;
+  if (filter === 'Pool') return mainTypeOf(s) === 'Pool';
+  return trainingFilterValue(s) === filter;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Training Report draft helpers                                             */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * When editing an existing session, map it onto the new 3-type + category
+ * form. Legacy Competition / Recovery rows are edited as Pool + their category.
+ */
+export function draftTypeForEdit(s: Pick<TrainingSession, 'type'>): MainSessionType {
+  return mainTypeOf(s);
+}
+
+export function draftCategoryForEdit(s: SessionLike): SwimCategory | null {
+  return mainTypeOf(s) === 'Pool' ? categoryOf(s) : null;
+}

@@ -1,4 +1,4 @@
-import type { NilgoonData, Profile, Settings, MorningCheck, TrainingSession, Stroke, Level, SessionType, ISODate } from './types';
+import type { NilgoonData, Profile, Settings, MorningCheck, TrainingSession, Stroke, Level, SessionType, SwimCategory, ISODate } from './types';
 import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from './storage';
 import { supabase } from './supabase';
 
@@ -54,6 +54,7 @@ type SessionRow = {
   id: string;
   date: string;
   type: string;
+  workout_category: string | null;
   duration_min: number;
   rpe: number;
   distance_m: number | null;
@@ -129,6 +130,7 @@ export async function loadCloudData(userId: string, email: string): Promise<Nilg
     id: r.id,
     date: r.date.slice(0, 10),
     type: r.type as SessionType,
+    workoutCategory: (r.workout_category as SwimCategory | null) ?? null,
     durationMin: r.duration_min,
     rpe: r.rpe,
     distanceM: r.distance_m,
@@ -217,6 +219,7 @@ export async function saveSessionRow(userId: string, session: TrainingSession): 
       user_id: userId,
       date: session.date,
       type: session.type,
+      workout_category: session.type === 'Pool' ? (session.workoutCategory ?? null) : null,
       duration_min: session.durationMin,
       rpe: session.rpe,
       distance_m: session.distanceM,
@@ -268,6 +271,7 @@ export async function importLocalData(userId: string, email: string, data: Nilgo
       user_id: userId,
       date: s.date,
       type: s.type,
+      workout_category: s.type === 'Pool' ? (s.workoutCategory ?? null) : null,
       duration_min: s.durationMin,
       rpe: s.rpe,
       distance_m: s.distanceM,

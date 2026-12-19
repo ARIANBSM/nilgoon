@@ -2,6 +2,16 @@ export type ISODate = string; // YYYY-MM-DD
 export type Stroke = 'Freestyle' | 'Backstroke' | 'Breaststroke' | 'Butterfly' | 'Individual Medley';
 export type Level = 'Club' | 'Regional' | 'National' | 'International' | 'Elite';
 export type SessionType = 'Pool' | 'Gym' | 'Dryland' | 'Competition' | 'Recovery';
+/** Top-level categories shown on the first Training Report screen. */
+export type MainSessionType = 'Pool' | 'Gym' | 'Dryland';
+/** Swimming workout categories — only used for Pool sessions. */
+export type SwimCategory =
+  | 'Aerobic / Endurance'
+  | 'Threshold'
+  | 'Sprint / Speed'
+  | 'Technique / Skills'
+  | 'Race Simulation'
+  | 'Recovery';
 
 export interface MorningCheck {
   id: string;
@@ -28,6 +38,8 @@ export interface TrainingSession {
   id: string;
   date: ISODate;
   type: SessionType;
+  /** Swimming category for Pool sessions. Null/undefined for Gym/Dryland and legacy Pool rows. */
+  workoutCategory?: SwimCategory | null;
   durationMin: number;
   rpe: number; // 1-10
   distanceM: number | null;

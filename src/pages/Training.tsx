@@ -5,6 +5,12 @@ import { Card, CardHead, Empty, Bar, Segmented, StatusPill } from '../components
 import { BarChart, Chart } from '../components/charts';
 import { IconPlus, IconTrash, IconEdit, IconDumbbell } from '../components/icons';
 import { TrainingReportModal } from '../components/TrainingReportModal';
+import {
+  TRAINING_FILTER_OPTIONS,
+  matchesTrainingFilter,
+  sessionTypeParts,
+  sessionTypeLabel,
+} from '../lib/workoutCategories';
 
 export function Training({
   data,
@@ -18,17 +24,20 @@ export function Training({
   const [reportOpen, setReportOpen] = useState(false);
   const [editing, setEditing] = useState<TrainingSession | null>(null);
   const [range, setRange] = useState<7 | 30 | 90>(30);
+  const [filter, setFilter] = useState('all');
 
   const today = todayISO();
   const dates = useMemo(() => dateRange(today, range), [today, range]);
+
+  const filtered = useMemo(() => data.sessions.filter((s) => matchesTrainingFilter(s, filter)), [data.sessions, filter]);
 
   const daily = useMemo(
     () =>
       dates.map((d) => ({
         date: d,
-        value: data.sessions.filter((s) => s.date === d).reduce((a, s) => a + sessionLoad(s), 0),
+        value: filtered.filter((s) => s.date === d).reduce((a, s) => a + sessionLoad(s), 0),
       })),
-    [data.sessions, dates],
+    [filtered, dates],
   );
 
   const weekly = useMemo(() => {
@@ -38,13 +47,13 @@ export function Training({
       weeks.push({
         date: chunk[0],
         value: chunk.reduce(
-          (a, d) => a + data.sessions.filter((s) => s.date === d).reduce((x, s) => x + sessionLoad(s), 0),
+          (a, d) => a + filtered.filter((s) => s.date === d).reduce((x, s) => x + sessionLoad(s), 0),
           0,
         ),
       });
     }
     return weeks;
-  }, [dates, data.sessions]);
+  }, [dates, filtered]);
 
   const totals = useMemo(() => {
     const load7 = data.sessions
@@ -74,7 +83,8 @@ export function Training({
     setReportOpen(true);
   };
 
-  const recent = [...data.sessions].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 12);
+  const recent = [...filtered].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 30);
+  const filterLabel = TRAINING_FILTER_OPTIONS.find((o) => o.value === filter)?.label ?? 'All workouts';
 
   return (
     <>
@@ -105,17 +115,37 @@ export function Training({
         <Stat label="Distance (7d)" value={totals.distance7} unit="m" hint="Pool metres logged" />
       </div>
 
+      <div className="tr-filter-row">
+        <label htmlFor="tr-history-filter">Filter by workout</label>
+        <select
+          id="tr-history-filter"
+          className="tr-filter-select"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          {TRAINING_FILTER_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <span className="tr-filter-count">
+          {filtered.length} of {data.sessions.length} sessions
+        </span>
+      </div>
+
       <div className="grid grid-dash" style={{ marginBottom: 16 }}>
         <Card className="log-cta">
-          <CardHead title="Training Report" sub="Three quick steps — type, metrics, review" />
+          <CardHead title="Training Report" sub="Type → pool category → metrics → review" />
           <p style={{ color: 'var(--text-soft)', fontSize: 13.5, lineHeight: 1.6 }}>
-            Log any session in under 30 seconds. Pick the training type, set duration and RPE with one tap, then review
-            the calculated load.
+            Log any session in under 30 seconds. Pick Pool, Gym or Dryland — Pool asks for one of six swimming
+            categories — then set duration and RPE with one tap and review the calculated load.
           </p>
           <div className="cta-steps">
-            <span>1 · Workout type</span>
-            <span>2 · Duration &amp; RPE</span>
-            <span>3 · Review &amp; save</span>
+            <span>1 · Pool / Gym / Dryland</span>
+            <span>2 · Swimming category (Pool)</span>
+            <span>3 · Duration &amp; RPE</span>
+            <span>4 · Review &amp; save</span>
           </div>
           <button className="btn btn-primary" onClick={openNew} style={{ marginTop: 14 }}>
             <IconDumbbell size={15} /> Start Training Report
@@ -138,9 +168,13 @@ export function Training({
               />
             }
           />
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 4 }}>Daily load (AU)</div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 4 }}>
+            Daily load (AU){filter !== 'all' ? ` · ${filterLabel}` : ''}
+          </div>
           <BarChart points={daily} unit=" AU" color="var(--cyan-400)" height={150} />
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '16px 0 4px' }}>Weekly totals (AU)</div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '16px 0 4px' }}>
+            Weekly totals (AU){filter !== 'all' ? ` · ${filterLabel}` : ''}
+          </div>
           <Chart
             series={[{ name: 'Weekly load', color: 'var(--blue-500)', points: weekly }]}
             height={130}
@@ -150,24 +184,43 @@ export function Training({
       </div>
 
       <Card>
-        <CardHead title="Recent sessions" sub={`${data.sessions.length} logged in total`} />
+        <CardHead
+          title="Recent sessions"
+          sub={
+            filter === 'all'
+              ? `${data.sessions.length} logged in total`
+              : `${filtered.length} of ${data.sessions.length} sessions · ${filterLabel}`
+          }
+        />
         {recent.length === 0 ? (
-          <Empty
-            title="No sessions yet"
-            body="Log your first session to build an acute:chronic load picture."
-            action={
-              <button className="btn btn-primary btn-sm" onClick={openNew}>
-                <IconPlus size={14} /> Start Training Report
-              </button>
-            }
-          />
+          data.sessions.length > 0 ? (
+            <Empty
+              title="No sessions match this filter"
+              body="Try another workout category or show all workouts."
+              action={
+                <button className="btn btn-ghost btn-sm" onClick={() => setFilter('all')}>
+                  Show all workouts
+                </button>
+              }
+            />
+          ) : (
+            <Empty
+              title="No sessions yet"
+              body="Log your first session to build an acute:chronic load picture."
+              action={
+                <button className="btn btn-primary btn-sm" onClick={openNew}>
+                  <IconPlus size={14} /> Start Training Report
+                </button>
+              }
+            />
+          )
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table className="table">
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th>Type</th>
+                  <th>Workout</th>
                   <th>Duration</th>
                   <th>RPE</th>
                   <th>Load</th>
@@ -182,7 +235,24 @@ export function Training({
                       <div style={{ fontWeight: 600 }}>{relativeDay(s.date)}</div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{fmtShort(s.date)}</div>
                     </td>
-                    <td data-label="Type">{s.type}</td>
+                    <td data-label="Workout">
+                      {(() => {
+                        const parts = sessionTypeParts(s);
+                        return (
+                          <span className="tr-workout" title={sessionTypeLabel(s)}>
+                            <span className="tr-workout-main">{parts.main}</span>
+                            {parts.main === 'Pool' && (
+                              <>
+                                <span className="tr-workout-sep"> — </span>
+                                <span className={`tr-workout-cat${parts.uncategorized ? ' muted' : ''}`}>
+                                  {parts.category ?? 'Uncategorized'}
+                                </span>
+                              </>
+                            )}
+                          </span>
+                        );
+                      })()}
+                    </td>
                     <td data-label="Duration">{s.durationMin} min</td>
                     <td data-label="RPE">{s.rpe}</td>
                     <td data-label="Load" style={{ fontWeight: 650 }}>{sessionLoad(s)} AU</td>
@@ -199,6 +269,11 @@ export function Training({
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {recent.length === 30 && (
+          <div className="tr-scale-note" style={{ marginTop: 10 }}>
+            Showing the latest 30 matching sessions. Use the filter above to narrow by workout.
           </div>
         )}
         <div className="explain" style={{ marginTop: 14 }}>

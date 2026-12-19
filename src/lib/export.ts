@@ -52,10 +52,10 @@ export function checksCsv(checks: MorningCheck[]): string {
 }
 
 export function sessionsCsv(sessions: TrainingSession[]): string {
-  const header = ['date', 'type', 'duration_min', 'rpe_1_10', 'session_load_au', 'distance_m', 'notes'];
+  const header = ['date', 'type', 'workout_category', 'duration_min', 'rpe_1_10', 'session_load_au', 'distance_m', 'notes'];
   const rows = [...sessions]
     .sort((a, b) => (a.date < b.date ? -1 : 1))
-    .map((s) => [s.date, s.type, s.durationMin, s.rpe, sessionLoad(s), s.distanceM, s.notes ?? '']);
+    .map((s) => [s.date, s.type, s.type === 'Pool' ? (s.workoutCategory ?? '') : '', s.durationMin, s.rpe, sessionLoad(s), s.distanceM, s.notes ?? '']);
   return toCsv([header, ...rows]);
 }
 

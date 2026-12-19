@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { sessionTypeLabel } from '../lib/workoutCategories';
 import type { NilgoonData, MorningCheck } from '../lib/types';
 import type { Route } from '../lib/nav';
 import { NAV } from '../lib/nav';
@@ -153,7 +154,7 @@ export function CommandPalette({
     });
 
     const sessions: Item[] = data.sessions.flatMap((s) => {
-      const label = `${s.type} · ${fmtShort(s.date)}`;
+      const label = `${sessionTypeLabel(s)} · ${fmtShort(s.date)}`;
       const hint = `${s.durationMin} min · RPE ${s.rpe} · edit in Training`;
       return [
         {

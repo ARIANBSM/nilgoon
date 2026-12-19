@@ -1,4 +1,4 @@
-import type { ISODate, MorningCheck, SessionType, Stroke, Level, TrainingSession } from './types';
+import type { ISODate, MorningCheck, SessionType, SwimCategory, Stroke, Level, TrainingSession } from './types';
 import type { AlertConfig } from './coachInsights';
 import { supabase } from './supabase';
 
@@ -130,6 +130,7 @@ type SessionRow = {
   user_id: string;
   date: string;
   type: string;
+  workout_category: string | null;
   duration_min: number;
   rpe: number;
   distance_m: number | null;
@@ -165,6 +166,7 @@ export function mapSessionRow(r: SessionRow): TrainingSession {
     id: r.id,
     date: r.date.slice(0, 10) as ISODate,
     type: r.type as SessionType,
+    workoutCategory: (r.workout_category as SwimCategory | null) ?? null,
     durationMin: r.duration_min,
     rpe: r.rpe,
     distanceM: r.distance_m,
@@ -232,7 +234,7 @@ export async function loadAthleteSessions(ids: string[], since?: ISODate): Promi
     const rows = await fetchPaged<SessionRow>((from, to) => {
       let q = client()
         .from('training_sessions')
-        .select('id, user_id, date, type, duration_min, rpe, distance_m, notes, created_at')
+        .select('id, user_id, date, type, workout_category, duration_min, rpe, distance_m, notes, created_at')
         .in('user_id', chunk);
       if (since) q = q.gte('date', since);
       return q.order('date', { ascending: true }).range(from, to);

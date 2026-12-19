@@ -996,3 +996,16 @@
   .cmdk-foot { display: none; }
   .cmdk-group-title { padding-top: 12px; }
 }
+
+/* Training Report v2 — touch-friendly swimming category cards */
+@media (max-width: 640px) {
+  .tr-cat { min-height: 124px; padding: 13px; }
+  .tr-cat-icon { width: 44px; height: 44px; font-size: 23px; }
+  .tr-cat-name { font-size: 13.5px; }
+  .tr-cat-desc { font-size: 11px; line-height: 1.4; }
+  .tr-picked { font-size: 12.5px; padding: 8px 12px; }
+  .tr-filter-row { gap: 8px; }
+  .tr-filter-select { flex: 1 1 180px; height: 42px; font-size: 13px; }
+  .tr-progress-row { font-size: 11px; }
+  .tr-step { padding-bottom: 4px; }
+}
