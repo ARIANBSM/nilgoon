@@ -1,85 +1,30 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { MyAccount } from '../lib/roles';
+import { redeemAdminAccessCode, redeemCoachAccessCode } from '../lib/roles';
 import {
   IconGrid,
   IconCrown,
   IconUsers,
   IconShield,
   IconChevronRight,
+  IconChevronDown,
   IconClose,
   IconLock,
 } from './icons';
 import teamMark from '../assets/nilgoon-mark.png';
 
-type PanelKey = 'dashboard' | 'owner' | 'coach' | 'admin';
-type RowState = 'current' | 'ready' | 'locked';
+type PanelKey = 'owner' | 'coach' | 'admin';
+type PanelTone = 'violet' | 'cyan' | 'amber';
 
-interface PanelRow {
+interface PanelDef {
   key: PanelKey;
   label: string;
   sub: string;
   path: string;
-  tone: 'blue' | 'violet' | 'cyan' | 'amber';
-  state: RowState;
-  badge?: string;
-}
-
-function buildRows(account: MyAccount, current: PanelKey | null): PanelRow[] {
-  const rows: PanelRow[] = [
-    {
-      key: 'dashboard',
-      label: 'Dashboard',
-      sub: 'Swimmer app · readiness, routine & training',
-      path: '/dashboard',
-      tone: 'blue',
-      state: current === 'dashboard' ? 'current' : 'ready',
-    },
-  ];
-
-  if (account.isOwner) {
-    rows.push({
-      key: 'owner',
-      label: 'Owner',
-      sub: 'Users, roles, audit & platform settings',
-      path: '/owner/overview',
-      tone: 'violet',
-      state: 'ready',
-    });
-  }
-
-  if (account.canCoach) {
-    rows.push({
-      key: 'coach',
-      label: 'Coach',
-      sub: 'Connected swimmers, check-ins & alerts',
-      path: '/coach/overview',
-      tone: 'cyan',
-      state: 'ready',
-    });
-  } else if (account.isOwner) {
-    rows.push({
-      key: 'coach',
-      label: 'Coach',
-      sub: 'Requires an approved Coach role',
-      path: '/coach/overview',
-      tone: 'cyan',
-      state: 'locked',
-      badge: 'Locked',
-    });
-  }
-
-  if (account.isAdmin || account.isOwner) {
-    rows.push({
-      key: 'admin',
-      label: 'Admin',
-      sub: 'Read-only user directory & activity',
-      path: '/admin',
-      tone: 'amber',
-      state: current === 'admin' ? 'current' : 'ready',
-    });
-  }
-
-  return rows;
+  tone: PanelTone;
+  icon: typeof IconCrown;
+  /** Account already holds this role / access. */
+  open: boolean;
 }
 
 const ROLE_LABEL: Record<MyAccount['role'], string> = {
@@ -101,7 +46,25 @@ function initials(email: string): string {
   return (name.slice(0, 2) || 'NG').toUpperCase();
 }
 
-/** Slide-in panels launcher (Dashboard · Owner · Coach · Admin). */
+const CODE_COPY: Record<PanelKey, { title: string; lead: string; placeholder: string }> = {
+  owner: {
+    title: 'Owner code',
+    lead: 'Owner access is reserved for the verified Owner account and cannot be granted by a code. Enter a code only if the Owner gave you one for testing.',
+    placeholder: 'Owner code',
+  },
+  coach: {
+    title: 'Coach code',
+    lead: 'Enter the single-use Coach code from the platform Owner. It unlocks the Coach dashboard and gives this account the approved Coach role.',
+    placeholder: 'XXXX-XXXX-XXXX',
+  },
+  admin: {
+    title: 'Admin code',
+    lead: 'Enter the single-use Admin code from the platform Owner. It unlocks the read-only Admin console for this account.',
+    placeholder: 'ADM-XXXX-XXXX',
+  },
+};
+
+/** Slide-in panels launcher: Dashboard → Owner · Coach · Admin (code-gated). */
 export function PanelDrawer({
   open,
   onClose,
@@ -114,48 +77,143 @@ export function PanelDrawer({
   onClose: () => void;
   account: MyAccount;
   email: string;
-  current: PanelKey | null;
+  current: 'dashboard' | 'admin' | null;
   onNavigate: (path: string) => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
-  const rows = buildRows(account, current);
+  const codeInputRef = useRef<HTMLInputElement>(null);
+
+  const [expanded, setExpanded] = useState(false);
+  const [codeTarget, setCodeTarget] = useState<PanelKey | null>(null);
+  const [codeValue, setCodeValue] = useState('');
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codeBusy, setCodeBusy] = useState(false);
+
   const role = account.role;
 
+  const panels: PanelDef[] = [
+    {
+      key: 'owner',
+      label: 'Owner',
+      sub: 'Users, roles, audit & platform settings',
+      path: '/owner/overview',
+      tone: 'violet',
+      icon: IconCrown,
+      open: account.isOwner,
+    },
+    {
+      key: 'coach',
+      label: 'Coach',
+      sub: 'Connected swimmers, check-ins & alerts',
+      path: '/coach/overview',
+      tone: 'cyan',
+      icon: IconUsers,
+      open: account.canCoach,
+    },
+    {
+      key: 'admin',
+      label: 'Admin',
+      sub: 'Read-only user directory & activity',
+      path: '/admin',
+      tone: 'amber',
+      icon: IconShield,
+      open: account.isAdmin || account.isOwner,
+    },
+  ];
+
+  /* body scroll lock + initial focus while the drawer is open */
   useEffect(() => {
     if (!open) return;
     lastFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const t = window.setTimeout(() => closeRef.current?.focus(), 60);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
     return () => {
       window.clearTimeout(t);
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKey);
       lastFocus.current?.focus?.();
+      setExpanded(false);
+      setCodeTarget(null);
+      setCodeValue('');
+      setCodeError(null);
+      setCodeBusy(false);
     };
-  }, [open, onClose]);
+  }, [open]);
 
-  const pick = (row: PanelRow) => {
-    if (row.state === 'locked') return;
-    onClose();
-    onNavigate(row.path);
+  /* Escape closes the code dialog first, then the drawer */
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || codeBusy) return;
+      if (codeTarget) {
+        setCodeTarget(null);
+        setCodeError(null);
+      } else onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, codeTarget, codeBusy, onClose]);
+
+  /* focus the code input when the dialog opens */
+  useEffect(() => {
+    if (!codeTarget) return;
+    const t = window.setTimeout(() => codeInputRef.current?.focus(), 80);
+    return () => window.clearTimeout(t);
+  }, [codeTarget]);
+
+  const openPanel = (p: PanelDef) => {
+    if (p.open) {
+      onClose();
+      onNavigate(p.path);
+      return;
+    }
+    setCodeError(null);
+    setCodeValue('');
+    setCodeBusy(false);
+    setCodeTarget(p.key);
   };
+
+  const closeCodeDialog = () => {
+    if (codeBusy) return;
+    setCodeTarget(null);
+    setCodeError(null);
+  };
+
+  const submitCode = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!codeTarget || codeBusy) return;
+    const raw = codeValue.trim();
+    if (!raw) {
+      setCodeError('Enter the code the Owner gave you.');
+      return;
+    }
+    if (codeTarget === 'owner') {
+      setCodeError('Owner access cannot be granted by a code. Only the verified Owner account can open the Owner panel.');
+      return;
+    }
+    setCodeBusy(true);
+    setCodeError(null);
+    try {
+      if (codeTarget === 'coach') await redeemCoachAccessCode(raw);
+      else await redeemAdminAccessCode(raw);
+      /* Role changed in the database — reload straight into the unlocked
+         panel so the app boots with the fresh account role. */
+      window.location.hash = codeTarget === 'coach' ? '#/coach/overview' : '#/admin';
+      window.location.reload();
+    } catch (err) {
+      setCodeBusy(false);
+      setCodeError(err instanceof Error ? err.message : 'Could not verify the code');
+    }
+  };
+
+  const activeDef = codeTarget ? panels.find((p) => p.key === codeTarget) : null;
+  const ActiveIcon = activeDef?.icon ?? null;
 
   return (
     <div className={`pd-root ${open ? 'open' : ''}`}>
       <div className="pd-backdrop" onClick={onClose} aria-hidden="true" />
-      <aside
-        className="pd-drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Panels menu"
-        aria-hidden={!open}
-      >
+      <aside className="pd-drawer" role="dialog" aria-modal="true" aria-label="Panels menu" aria-hidden={!open}>
         <div className="pd-head">
           <div className="pd-brand">
             <span className="pd-brand-mark">
@@ -184,62 +242,153 @@ export function PanelDrawer({
           </span>
         </div>
 
-        <div className="pd-section-label">Switch panel</div>
+        <div className="pd-section-label">Panels</div>
 
-        <nav className="pd-items" aria-label="Panels">
-          {rows.map((row, i) => {
-            const Icon =
-              row.key === 'dashboard'
-                ? IconGrid
-                : row.key === 'owner'
-                  ? IconCrown
-                  : row.key === 'coach'
-                    ? IconUsers
-                    : IconShield;
-            const locked = row.state === 'locked';
-            const isCurrent = row.state === 'current';
-            return (
-              <button
-                key={row.key}
-                type="button"
-                className={`pd-item tone-${row.tone} ${isCurrent ? 'is-current' : ''} ${locked ? 'is-locked' : ''}`}
-                style={{ ['--pd-i' as string]: i }}
-                onClick={() => pick(row)}
-                aria-disabled={locked}
-                disabled={locked}
-                aria-current={isCurrent ? 'page' : undefined}
-              >
-                <span className="pd-item-icon" aria-hidden="true">
-                  <Icon size={20} />
-                </span>
-                <span className="pd-item-copy">
-                  <span className="pd-item-title">
-                    {row.label}
-                    {isCurrent && <span className="pd-chip pd-chip-current">Current</span>}
-                    {row.key === 'owner' && !isCurrent && <span className="pd-chip pd-chip-owner">Owner</span>}
-                    {row.key === 'admin' && !isCurrent && <span className="pd-chip pd-chip-admin">Admin</span>}
-                  </span>
-                  <span className="pd-item-sub">{row.sub}</span>
-                </span>
-                <span className="pd-item-tail" aria-hidden="true">
-                  {locked ? <IconLock size={15} /> : <IconChevronRight size={17} />}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
+        {/* Dashboard category — expands to Owner · Coach · Admin */}
+        <button
+          type="button"
+          className={`pd-item pd-dash tone-blue ${current === 'dashboard' ? 'is-current' : ''} ${expanded ? 'is-expanded' : ''}`}
+          onClick={() => setExpanded((o) => !o)}
+          aria-expanded={expanded}
+          aria-controls="pd-panel-list"
+        >
+          <span className="pd-item-icon" aria-hidden="true">
+            <IconGrid size={20} />
+          </span>
+          <span className="pd-item-copy">
+            <span className="pd-item-title">
+              Dashboard
+              {current === 'dashboard' && <span className="pd-chip pd-chip-current">Current</span>}
+            </span>
+            <span className="pd-item-sub">
+              Swimmer app · {panels.filter((p) => p.open).length}/{panels.length} panels unlocked
+            </span>
+          </span>
+          <span className="pd-item-tail pd-dash-tail" aria-hidden="true">
+            <IconChevronDown size={18} />
+          </span>
+        </button>
 
-        {rows.length === 1 && (
-          <div className="pd-empty-note">
-            No other panels are assigned to this account. Panel access is granted by the platform Owner.
+        <div id="pd-panel-list" className={`pd-sub ${expanded ? 'open' : ''}`}>
+          <div className="pd-sub-inner">
+            <div className="pd-sub-content">
+              {panels.map((p, i) => {
+                const Icon = p.icon;
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    className={`pd-subitem tone-${p.tone} ${p.open ? '' : 'needs-code'} ${current === p.key ? 'is-current' : ''}`}
+                    style={{ ['--pd-i' as string]: i }}
+                    onClick={() => openPanel(p)}
+                    aria-label={`${p.label} panel${p.open ? '' : ' — code required'}`}
+                  >
+                    <span className="pd-subitem-icon" aria-hidden="true">
+                      <Icon size={17} />
+                    </span>
+                    <span className="pd-subitem-copy">
+                      <span className="pd-subitem-title">
+                        {p.label}
+                        {current === p.key && <span className="pd-chip pd-chip-current">Current</span>}
+                      </span>
+                      <span className="pd-subitem-sub">{p.sub}</span>
+                    </span>
+                    <span className="pd-subitem-tail" aria-hidden="true">
+                      {p.open ? (
+                        <IconChevronRight size={16} />
+                      ) : (
+                        <span className="pd-code-chip">
+                          <IconLock size={12} /> Code
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        )}
+        </div>
 
         <div className="pd-foot">
           <IconShield size={13} />
-          <span>Panel access is enforced by your account role.</span>
+          <span>Owner · Coach · Admin panels need a single-use code issued by the platform Owner.</span>
         </div>
       </aside>
+
+      {/* Access-code dialog */}
+      {codeTarget && activeDef && ActiveIcon && (
+        <div
+          className="pd-code-root"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closeCodeDialog();
+          }}
+        >
+          <div
+            className={`pd-code-modal tone-${activeDef.tone}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pd-code-title"
+          >
+            <div className="pd-code-head">
+              <span className="pd-code-icon" aria-hidden="true">
+                <ActiveIcon size={20} />
+              </span>
+              <div className="pd-code-headtext">
+                <h3 id="pd-code-title">{CODE_COPY[codeTarget].title}</h3>
+                <div className="pd-code-sub">Unlock the {activeDef.label} panel</div>
+              </div>
+              <button
+                type="button"
+                className="pd-close"
+                onClick={closeCodeDialog}
+                aria-label="Close code dialog"
+                disabled={codeBusy}
+              >
+                <IconClose size={16} />
+              </button>
+            </div>
+
+            <p className="pd-code-lead">{CODE_COPY[codeTarget].lead}</p>
+
+            <form onSubmit={submitCode} noValidate>
+              <label className="pd-code-label" htmlFor="pd-code-input">
+                Access code
+              </label>
+              <div className="pd-code-row">
+                <input
+                  ref={codeInputRef}
+                  id="pd-code-input"
+                  className="pd-code-input"
+                  value={codeValue}
+                  onChange={(e) => {
+                    setCodeValue(e.target.value.toUpperCase());
+                    if (codeError) setCodeError(null);
+                  }}
+                  placeholder={CODE_COPY[codeTarget].placeholder}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={24}
+                  disabled={codeBusy}
+                />
+                <button type="submit" className="pd-code-submit" disabled={codeBusy || !codeValue.trim()}>
+                  {codeBusy ? 'Checking…' : 'Unlock'}
+                </button>
+              </div>
+              {codeError && (
+                <div className="pd-code-error" role="alert">
+                  {codeError}
+                </div>
+              )}
+            </form>
+
+            <div className="pd-code-note">
+              Codes are single-use, expire automatically and are created only by the website Owner. Without a valid
+              code this account keeps its current role.
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

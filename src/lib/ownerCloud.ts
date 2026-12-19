@@ -262,3 +262,27 @@ export async function ownerRevokeCoachCode(id: string): Promise<void> {
   const { error } = await client().rpc('owner_revoke_coach_code', { p_id: id });
   if (error) throw new Error(error.message);
 }
+
+
+/* -------------------------------------------------------- admin access codes */
+
+export type AdminCodeRow = CoachCodeRow;
+
+export async function ownerListAdminCodes(): Promise<AdminCodeRow[]> {
+  const { data, error } = await client().rpc('owner_list_admin_codes');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as AdminCodeRow[];
+}
+
+export async function ownerCreateAdminCode(label: string, days: number): Promise<AdminCodeRow> {
+  const { data, error } = await client().rpc('owner_create_admin_code', { p_label: label, p_days: days });
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as AdminCodeRow[];
+  if (!rows.length) throw new Error('Could not create the code');
+  return rows[0];
+}
+
+export async function ownerRevokeAdminCode(id: string): Promise<void> {
+  const { error } = await client().rpc('owner_revoke_admin_code', { p_id: id });
+  if (error) throw new Error(error.message);
+}

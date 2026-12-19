@@ -7,6 +7,7 @@ import {
   RoleChangeDialog,
   UserActivityModal,
 } from '../../components/owner/parts';
+import { AdminAccessCodes } from './AdminAccessCodes';
 
 export function OwnerAdmins({ data, actions }: { data: OwnerData; actions: OwnerActions }) {
   const [activityId, setActivityId] = useState<string | null>(null);
@@ -82,6 +83,13 @@ export function OwnerAdmins({ data, actions }: { data: OwnerData; actions: Owner
           </div>
         )}
       </section>
+
+      <AdminAccessCodes
+        codes={data.adminCodes ?? []}
+        onCreate={actions.createAdminCode}
+        onRevoke={actions.revokeAdminCode}
+        toast={actions.toast}
+      />
 
       <section className="c-panel">
         <div className="c-panel-head">

@@ -236,7 +236,7 @@ node scripts/coach_unit_test.mjs      # 28 pure-logic tests (alerts, summaries, 
 node scripts/training_unit_test.mjs   # 21 tests: six Pool categories, legacy mapping, filters, unchanged load
 node scripts/routine_unit_test.mjs    # 18 tests: 7 default slots, progress, statuses, times, templates
 npm run build                         # type-check + production build
-python3 scripts/owner_rls_test.py     # 112 live Owner/role/suspension/audit/coach-code checks
+python3 scripts/owner_rls_test.py     # 130 live Owner/role/suspension/audit/coach+admin code checks
 python3 scripts/coach_rls_test.py     # 55 live coach-workflow RLS checks
 python3 scripts/training_rls_test.py  # 15 live training-category persistence/constraint checks
 python3 scripts/routine_rls_test.py   # 35 live Daily Routine persistence/isolation checks
@@ -303,6 +303,7 @@ nilgoon/
 ├── supabase/coach_dashboard.sql    # connections, invitations, notes, alerts, RLS
 ├── supabase/owner_control.sql      # roles, Owner bootstrap, suspension, audit, settings, RLS
 ├── supabase/coach_access_codes.sql # Owner-issued single-use coach access codes
+├── supabase/admin_access_codes.sql # Owner-issued single-use admin access codes
 ├── supabase/training_categories.sql # training_sessions.workout_category + constraints
 ├── supabase/daily_routine.sql      # routine_days, routine_templates, routine_prefs + RLS
 ├── src/lib/workoutCategories.ts    # Pool/Gym/Dryland meta, six swimming categories, legacy mapping

@@ -105,6 +105,14 @@ theme toggle and logout.
   **preserved**, not deleted. If the user returns to Coach, their previous swimmer connections apply
   again.
 - Admin assignment/removal: toggles the read-only Admin console only.
+### Admin access codes (`supabase/admin_access_codes.sql`)
+
+Same model as coach codes, for the read-only Admin console: **Admin Management → Admin access codes** creates a
+single-use `ADM-XXXX-XXXX` code (1–90 days, cancellable). An athlete redeems it from the mobile panels menu
+(**Dashboard → Admin**); the database sets `role = admin`, burns the code and audits
+`owner.admin_code_created` / `owner.admin_code_redeemed` / `owner.admin_code_revoked`. Owner and Coach accounts are
+rejected; an admin cannot create, list or redeem admin codes.
+
 ### Coach access codes (optional fast path)
 
 Instead of approving each signup manually, the Owner can issue a **coach access code** from
@@ -188,7 +196,7 @@ role model — all existing coach features and swimmer relationships keep workin
 | Suite | Command | Result |
 |---|---|---|
 | Pure logic (incl. owner/coach route parsing + role-based nav) | `node scripts/coach_unit_test.mjs` | 28 passed, 0 failed |
-| Owner model: roles, escalation, suspension, audit, settings, coach access codes (112 checks) | `python3 scripts/owner_rls_test.py` | 112 passed, 0 failed |
+| Owner model: roles, escalation, suspension, audit, settings, coach + admin access codes (130 checks) | `python3 scripts/owner_rls_test.py` | 130 passed, 0 failed |
 | Coach workflow: invites, connections, read-only, groups, notes, revocation (55 checks) | `python3 scripts/coach_rls_test.py` | 55 passed, 0 failed |
 | Type-check + build | `npm run build` | clean |
 | Browser walkthrough (production build) | manual | Owner login & every panel, confirm dialogs, role changes, approve coach, promote/demote admin, suspend + suspended gate, audit, settings save, coach/admin/athlete route guards, mobile 390px, athlete app regression |

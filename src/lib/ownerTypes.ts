@@ -1,4 +1,4 @@
-import type { CoachCodeRow, OwnerAuditRow, OwnerPlatformSettings, OwnerUserRow } from './ownerCloud';
+import type { AdminCodeRow, CoachCodeRow, OwnerAuditRow, OwnerPlatformSettings, OwnerUserRow } from './ownerCloud';
 
 export interface OwnerActions {
   refresh: () => Promise<void>;
@@ -14,6 +14,8 @@ export interface OwnerActions {
   }) => Promise<string | null>;
   createCoachCode: (label: string, days: number) => Promise<CoachCodeRow | null>;
   revokeCoachCode: (id: string) => Promise<void>;
+  createAdminCode: (label: string, days: number) => Promise<AdminCodeRow | null>;
+  revokeAdminCode: (id: string) => Promise<void>;
 }
 
 export interface OwnerData {
@@ -21,5 +23,6 @@ export interface OwnerData {
   audit: OwnerAuditRow[];
   settings: OwnerPlatformSettings;
   coachCodes: CoachCodeRow[];
+  adminCodes: AdminCodeRow[];
   loadedAt: string;
 }

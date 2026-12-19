@@ -512,6 +512,54 @@ def main():
         acts = {(r['action'], r['previous_state'], r['new_state']) for r in rows}
         check('coach code create/redeem/revoke are audited', ('owner.coach_code_created', None, 'active') in acts and ('owner.coach_code_redeemed', 'athlete', 'coach') in acts and ('owner.coach_code_revoked', None, None) in acts, list(acts)[:8])
 
+        print('\n14. Admin access codes (Owner-issued, single-use)')
+        st, res = rpc(actor, 'owner_create_admin_code', {'p_label': 'x', 'p_days': 7})
+        check('athlete cannot create an admin access code', st >= 400, f'{st} {res}')
+        st, res = rpc(admin, 'owner_create_admin_code', {'p_label': 'x', 'p_days': 7})
+        check('admin cannot create an admin access code', st >= 400, f'{st} {res}')
+        st, res = rpc(admin, 'owner_list_admin_codes')
+        check('admin cannot list admin access codes', st >= 400, f'{st} {res}')
+        st, res = rpc(fresh2, 'owner_create_admin_code', {'p_label': 'x', 'p_days': 7})
+        check('coach cannot create an admin access code', st >= 400, f'{st} {res}')
+
+        st, rows = rpc(test_owner, 'owner_create_admin_code', {'p_label': 'Admin test', 'p_days': 7})
+        adm_code = rows[0]['code'] if st == 200 and isinstance(rows, list) and rows else None
+        check('Owner creates an admin access code', st == 200 and adm_code and adm_code.startswith('ADM-') and len(adm_code) == 13, f'{st} {rows}')
+        st, rows = get(actor, 'admin_access_codes', {'select': 'code'})
+        check('non-owner cannot read admin_access_codes table', st == 200 and rows == [], rows)
+        st, res = rpc(actor, 'redeem_admin_access_code', {'p_code': 'ADM-0000-0000'})
+        check('invalid admin code is rejected', st >= 400, f'{st} {res}')
+        st, res = rpc(test_owner, 'redeem_admin_access_code', {'p_code': adm_code})
+        check('the Owner cannot redeem an admin code', st >= 400, f'{st} {res}')
+        st, res = rpc(fresh2, 'redeem_admin_access_code', {'p_code': adm_code})
+        check('a coach cannot redeem an admin code during testing', st >= 400, f'{st} {res}')
+
+        st, rows = rpc(test_owner, 'owner_create_admin_code', {'p_label': 'revoked', 'p_days': 7})
+        rev_code = rows[0]['code'] if st == 200 else None
+        rev_id = rows[0]['id'] if st == 200 else None
+        st, res = rpc(test_owner, 'owner_revoke_admin_code', {'p_id': rev_id})
+        check('Owner cancels an admin access code', st in (200, 204), f'{st} {res}')
+        st, res = rpc(actor, 'redeem_admin_access_code', {'p_code': rev_code})
+        check('cancelled admin code is rejected', st >= 400, f'{st} {res}')
+
+        st, res = rpc(actor, 'redeem_admin_access_code', {'p_code': adm_code})
+        check('athlete redeems a valid admin access code', st == 200 and res == 'admin', f'{st} {res}')
+        st, rows = get(actor, 'user_roles', {'select': 'role,coach_status', 'user_id': f'eq.{actor["id"]}'})
+        check('redeemed account is Admin (no coach status)', rows and rows[0]['role'] == 'admin' and rows[0]['coach_status'] == 'none', rows)
+        st, rows = rpc(test_owner, 'owner_list_admin_codes')
+        used = next((r for r in rows if r['code'] == adm_code), None)
+        check('admin code is marked used with the redeeming email', used and used['used_by'] == actor['id'] and used['used_by_email'] == actor['email'], used)
+        st, res = rpc(fresh2, 'redeem_admin_access_code', {'p_code': adm_code})
+        check('single-use: a used admin code cannot be reused', st >= 400, f'{st} {res}')
+        st, res = rpc(actor, 'admin_list_users')
+        check('redeemed admin immediately has admin console access', st == 200 and isinstance(res, list) and len(res) >= 1, f'{st} {str(res)[:120]}')
+        st, res = rpc(actor, 'owner_list_admin_codes')
+        check('a redeemed admin still cannot manage admin codes', st >= 400, f'{st} {res}')
+
+        st, rows = get(test_owner, 'audit_log', {'select': 'action,previous_state,new_state', 'order': 'created_at.desc', 'limit': '80'})
+        aacts = {(r['action'], r['previous_state'], r['new_state']) for r in rows}
+        check('admin code create/redeem/revoke are audited', ('owner.admin_code_created', None, 'active') in aacts and ('owner.admin_code_redeemed', 'athlete', 'admin') in aacts and ('owner.admin_code_revoked', None, None) in aacts, list(aacts)[:8])
+
         print(f'\nRESULT: {len(PASSED)} passed, {len(FAILED)} failed')
         if FAILED:
             print('FAILED:')
@@ -532,6 +580,7 @@ def main():
                     in_emails = ','.join("'" + e + "'" for e in test_emails)
                     in_ids = ','.join("'" + i + "'" for i in test_ids)
                     sql(f"delete from public.coach_access_codes where created_by in ({in_ids}) or used_by in ({in_ids})")
+                    sql(f"delete from public.admin_access_codes where created_by in ({in_ids}) or used_by in ({in_ids})")
                     sql(f"delete from public.audit_log where actor_email like 'ng-test-%' or target_id in ({in_ids}) or actor_id in ({in_ids})")
                     sql(f"delete from auth.users where email in ({in_emails})")
                 sql("update public.platform_settings set allow_new_signups = true, allow_coach_requests = true, invitation_max_days = 30 where id")

@@ -34,8 +34,9 @@ all RLS policies. Both are idempotent.
 Run [`supabase/training_categories.sql`](supabase/training_categories.sql) (Pool workout categories) and
 [`supabase/daily_routine.sql`](supabase/daily_routine.sql) (Daily Routine planner tables + RLS).
 
-Optionally run [`supabase/coach_access_codes.sql`](supabase/coach_access_codes.sql) (Owner-issued single-use
-coach access codes, editable from **Coach management → Coach access codes**).
+Optionally run [`supabase/coach_access_codes.sql`](supabase/coach_access_codes.sql) and
+[`supabase/admin_access_codes.sql`](supabase/admin_access_codes.sql) (Owner-issued single-use coach / admin
+access codes, editable from **Coach management** and **Admin management**).
 
 Then establish the single verified **Owner** through the trusted server-side bootstrap (no UI or
 frontend code can do this):

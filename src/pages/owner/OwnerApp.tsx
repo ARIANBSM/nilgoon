@@ -13,6 +13,9 @@ import {
   ownerListCoachCodes,
   ownerCreateCoachCode,
   ownerRevokeCoachCode,
+  ownerListAdminCodes,
+  ownerCreateAdminCode,
+  ownerRevokeAdminCode,
   type OwnerPlatformSettings,
   type OwnerUserRow,
 } from '../../lib/ownerCloud';
@@ -63,13 +66,14 @@ export function OwnerApp({
     if (!silent) setData(null);
     setError(null);
     try {
-      const [users, audit, settings, coachCodes] = await Promise.all([
+      const [users, audit, settings, coachCodes, adminCodes] = await Promise.all([
         ownerListUsers(),
         ownerAuditLog(300),
         ownerLoadSettings(),
         ownerListCoachCodes(),
+        ownerListAdminCodes(),
       ]);
-      setData({ users, audit, settings, coachCodes, loadedAt: new Date().toISOString() });
+      setData({ users, audit, settings, coachCodes, adminCodes, loadedAt: new Date().toISOString() });
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not load the owner panel';
       setError(msg);
@@ -143,6 +147,26 @@ export function OwnerApp({
           await loadAll(true);
         } catch (e) {
           toast(e instanceof Error ? e.message : 'Could not cancel coach code');
+        }
+      },
+      createAdminCode: async (label, days) => {
+        try {
+          const row = await ownerCreateAdminCode(label, days);
+          toast('Admin access code created');
+          await loadAll(true);
+          return row;
+        } catch (e) {
+          toast(e instanceof Error ? e.message : 'Could not create admin code');
+          return null;
+        }
+      },
+      revokeAdminCode: async (id) => {
+        try {
+          await ownerRevokeAdminCode(id);
+          toast('Admin access code cancelled');
+          await loadAll(true);
+        } catch (e) {
+          toast(e instanceof Error ? e.message : 'Could not cancel admin code');
         }
       },
     };
