@@ -255,8 +255,15 @@ export async function saveCheckRow(userId: string, check: MorningCheck): Promise
 }
 
 export async function deleteCheckRow(userId: string, id: string): Promise<void> {
-  const { error } = await db().from('morning_checks').delete().eq('user_id', userId).eq('id', id);
+  const { data, error } = await db()
+    .from('morning_checks')
+    .delete()
+    .eq('user_id', userId)
+    .eq('id', id)
+    .select('id');
   if (error) throw error;
+  // A locked check-in matches zero rows without an error — treat that as a failed delete.
+  if (!data || data.length === 0) throw new Error('The check-in was not deleted (it may be locked)');
 }
 
 export async function saveSessionRow(userId: string, session: TrainingSession): Promise<void> {
@@ -279,8 +286,14 @@ export async function saveSessionRow(userId: string, session: TrainingSession): 
 }
 
 export async function deleteSessionRow(userId: string, id: string): Promise<void> {
-  const { error } = await db().from('training_sessions').delete().eq('user_id', userId).eq('id', id);
+  const { data, error } = await db()
+    .from('training_sessions')
+    .delete()
+    .eq('user_id', userId)
+    .eq('id', id)
+    .select('id');
   if (error) throw error;
+  if (!data || data.length === 0) throw new Error('The session was not deleted');
 }
 
 /** Explicit, user-approved import of legacy localStorage records. */
@@ -337,13 +350,59 @@ export async function deleteOwnAccount(): Promise<void> {
   if (error) throw error;
 }
 
-/** Remove every check-in and session row that belongs to this user. */
-export async function wipeUserRecords(userId: string): Promise<void> {
+/** Backup restore: insert only rows missing from the account, never overwrite existing records. */
+export async function restoreMissingRows(userId: string, checks: MorningCheck[], sessions: TrainingSession[]): Promise<void> {
   const client = db();
-  const [a, b] = await Promise.all([
-    client.from('morning_checks').delete().eq('user_id', userId),
-    client.from('training_sessions').delete().eq('user_id', userId),
-  ]);
-  if (a.error) throw a.error;
-  if (b.error) throw b.error;
+  if (checks.length) {
+    const rows = checks.map((c) => ({
+      id: c.id,
+      user_id: userId,
+      date: c.date as ISODate,
+      sleep_time: c.sleepTime,
+      wake_time: c.wakeTime,
+      sleep_duration_min: c.sleepDurationMin,
+      sleep_quality: c.sleepQuality,
+      sleep_disturbance: c.sleepDisturbance,
+      rhr: c.rhr,
+      hrv: c.hrv,
+      fatigue: c.fatigue,
+      stress: c.stress,
+      soreness: c.soreness,
+      mood: c.mood,
+      motivation: c.motivation,
+      wellness: c.wellness,
+      notes: c.notes ?? '',
+      created_at: c.createdAt,
+      updated_at: c.updatedAt,
+    }));
+    // on conflict: UPDATE is refused for check-ins older than 10 minutes by RLS.
+    const { error } = await client.from('morning_checks').upsert(rows, { onConflict: 'user_id,date', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+  if (sessions.length) {
+    const rows = sessions.map((s) => ({
+      id: s.id,
+      user_id: userId,
+      date: s.date,
+      type: s.type,
+      workout_category: s.type === 'Pool' ? (s.workoutCategory ?? null) : null,
+      duration_min: s.durationMin,
+      rpe: s.rpe,
+      distance_m: s.distanceM,
+      notes: s.notes ?? '',
+      ...gymRowFields(s),
+      created_at: s.createdAt,
+    }));
+    const { error } = await client.from('training_sessions').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+}
+
+/** Remove every check-in and session row that belongs to this user. */
+export async function wipeUserRecords(_userId: string): Promise<void> {
+  // A single SECURITY DEFINER function clears the user's own rows, including
+  // Morning Checks locked by the 10-minute RLS rule. It scopes on auth.uid(),
+  // so it can never touch another account.
+  const { error } = await db().rpc('wipe_own_records');
+  if (error) throw error;
 }

@@ -6,7 +6,7 @@ import { IconDownload, IconTrash, IconInfo, IconBook, IconSun, IconMoon, IconUse
 import type { Route } from '../lib/nav';
 import { LegalModal } from '../components/LegalModal';
 import { checksCsv, sessionsCsv, fullBackupJson, download, stamp } from '../lib/export';
-import { loadData, fillLastDays } from '../lib/storage';
+import { sanitizeData, fillLastDays } from '../lib/storage';
 
 const STROKES: Stroke[] = ['Freestyle', 'Backstroke', 'Breaststroke', 'Butterfly', 'Individual Medley'];
 const LEVELS: Level[] = ['Club', 'Regional', 'National', 'International', 'Elite'];
@@ -16,7 +16,8 @@ export function ProfilePage({
   onChange,
   onEraseAll,
   onToast,
-  onReplaceData,
+  onRestoreBackup,
+  onAddSampleDays,
   onNavigate,
   onSettingsChange,
   accountEmail,
@@ -29,7 +30,8 @@ export function ProfilePage({
   onChange: (p: Profile) => void;
   onEraseAll: () => void;
   onToast: (t: string) => void;
-  onReplaceData: (next: NilgoonData) => void;
+  onRestoreBackup: (backup: NilgoonData) => Promise<{ checks: number; sessions: number }>;
+  onAddSampleDays: (filled: NilgoonData) => Promise<number>;
   onNavigate?: (route: Route) => void;
   onSettingsChange?: (patch: Partial<Settings>) => void;
   accountEmail?: string;
@@ -87,13 +89,19 @@ export function ProfilePage({
       const text = await file.text();
       const parsed = JSON.parse(text);
       if (!parsed.checks || !Array.isArray(parsed.checks)) throw new Error('Invalid backup file');
-      // write into localStorage then reload through the normal loader (sanitises + sorts)
-      localStorage.setItem(
-        'nilgoon.data.v1',
-        JSON.stringify({ schema: 1, profile: parsed.profile, checks: parsed.checks, sessions: parsed.sessions ?? [], settings: parsed.settings }),
+      const backup = sanitizeData({
+        schema: 1,
+        profile: parsed.profile,
+        checks: parsed.checks,
+        sessions: parsed.sessions ?? [],
+        settings: parsed.settings,
+      });
+      const added = await onRestoreBackup(backup);
+      onToast(
+        added.checks || added.sessions
+          ? `Backup restored: ${added.checks} check-ins and ${added.sessions} sessions added`
+          : 'Nothing to restore — your account already has those records',
       );
-      onReplaceData(loadData());
-      onToast('Backup restored');
     } catch (e) {
       onToast(e instanceof Error ? `Import failed: ${e.message}` : 'Import failed');
     }
@@ -490,14 +498,18 @@ export function ProfilePage({
           <div className="pref-row">
             <div>
               <strong>Demo week</strong>
-              <div className="hint">Fills missing days from the last 14 days with sample check-ins so you can explore the charts.</div>
+              <div className="hint">Fills missing days from the last 14 days with sample check-ins and saves them to your account so you can explore the charts.</div>
             </div>
             <button
               className="btn btn-ghost btn-sm"
-              onClick={() => {
-                if (!window.confirm('Add 14 days of sample check-ins to your local data?')) return;
-                onReplaceData(fillLastDays(data, 14));
-                onToast('Sample check-ins added');
+              onClick={async () => {
+                if (!window.confirm('Add 14 days of sample check-ins to your account?')) return;
+                try {
+                  const added = await onAddSampleDays(fillLastDays(data, 14));
+                  onToast(added ? `Sample check-ins added: ${added} days` : 'Nothing to add — the last 14 days are already filled');
+                } catch {
+                  onToast('Could not add sample check-ins — check your connection');
+                }
               }}
             >
               Add 14 days

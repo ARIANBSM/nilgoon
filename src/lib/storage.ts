@@ -31,13 +31,13 @@ export function loadData(): NilgoonData {
     const raw = localStorage.getItem(KEY);
     if (!raw) return structuredClone(EMPTY_DATA);
     const parsed = JSON.parse(raw) as Partial<NilgoonData>;
-    return sanitize(parsed);
+    return sanitizeData(parsed);
   } catch {
     return structuredClone(EMPTY_DATA);
   }
 }
 
-function sanitize(d: Partial<NilgoonData>): NilgoonData {
+export function sanitizeData(d: Partial<NilgoonData>): NilgoonData {
   const checks = (Array.isArray(d.checks) ? d.checks : [])
     .filter((c) => c && typeof c.date === 'string')
     .map((c) => ({

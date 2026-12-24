@@ -1,14 +1,37 @@
 /* Unit tests for coach insight/alert/aggregate logic (compiled from src/lib). */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 
-const OUT = `${process.cwd()}/node_modules/.tmp/ngunit`;
+const OUT = join(process.cwd(), 'node_modules', '.tmp', 'ngunit');
 rmSync(OUT, { recursive: true, force: true });
-execSync(
-  `./node_modules/.bin/tsc --ignoreConfig --outDir ${OUT} --module commonjs --target es2022 --skipLibCheck --moduleResolution bundler --jsx react-jsx --esModuleInterop --jsxImportSource react ` +
-    `src/lib/coachInsights.ts src/lib/coachReports.ts src/lib/coachNav.ts src/lib/ownerNav.ts src/lib/nav.ts`,
+execFileSync(
+  process.execPath,
+  [
+    join(process.cwd(), 'node_modules', 'typescript', 'bin', 'tsc'),
+    '--ignoreConfig',
+    '--outDir',
+    OUT,
+    '--module',
+    'commonjs',
+    '--target',
+    'es2022',
+    '--skipLibCheck',
+    '--moduleResolution',
+    'bundler',
+    '--jsx',
+    'react-jsx',
+    '--esModuleInterop',
+    '--jsxImportSource',
+    'react',
+    'src/lib/coachInsights.ts',
+    'src/lib/coachReports.ts',
+    'src/lib/coachNav.ts',
+    'src/lib/ownerNav.ts',
+    'src/lib/nav.ts',
+  ],
   { stdio: 'inherit' },
 );
 const require = createRequire(import.meta.url);

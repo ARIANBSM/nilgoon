@@ -30,7 +30,7 @@ export function Dashboard({
   report: DailyReport;
   onOpenCheck: (date?: ISODate) => void;
   onNavigate: (r: Route) => void;
-  onSaveSession: (draft: Omit<TrainingSession, 'id' | 'createdAt'>, id?: string) => void;
+  onSaveSession: (draft: Omit<TrainingSession, 'id' | 'createdAt'>, id?: string) => boolean | void | Promise<boolean | void>;
 }) {
   const [range, setRange] = useState<7 | 30 | 90>(7);
   const [trainingOpen, setTrainingOpen] = useState(false);
@@ -268,7 +268,7 @@ export function Dashboard({
               <li key={text}>{text}</li>
             ))}
           </ul>
-          <div className="intel-foot">Computed on this device from your check-ins and sessions — nothing is uploaded.</div>
+          <div className="intel-foot">Computed on this device from your check-ins and sessions. Records sync privately to your account.</div>
         </div>
       )}
 

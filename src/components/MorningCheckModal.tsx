@@ -9,8 +9,8 @@ import { IconClose, IconCheck } from './icons';
 interface Props {
   open: boolean;
   onClose: () => void;
-  onSave: (draft: CheckDraft) => void;
-  onDelete?: (id: string) => void;
+  onSave: (draft: CheckDraft) => boolean | Promise<boolean>;
+  onDelete?: (id: string) => boolean | void | Promise<boolean | void>;
   profile: Profile;
   initialDate: string;
   existing?: MorningCheck | null;
@@ -61,11 +61,13 @@ export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, in
   const [form, setForm] = useState<CheckDraft>({ ...DEFAULTS, date: initialDate });
   const [errors, setErrors] = useState<Errors>({});
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setErrors({});
     setSaved(false);
+    setSaving(false);
     if (existing) {
       const { id: _id, createdAt: _c, updatedAt: _u, sleepDurationMin: _s, ...rest } = existing;
       setForm({ ...rest, date: existing.date });
@@ -117,13 +119,19 @@ export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, in
     return e;
   };
 
-  const submit = () => {
-    if (readOnly) return;
+  const submit = async () => {
+    if (readOnly || saving) return;
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length) return;
-    onSave(form);
-    setSaved(true);
+    setSaving(true);
+    try {
+      // Only show the "saved" summary after the account confirmed the write.
+      const ok = await onSave(form);
+      if (ok !== false) setSaved(true);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const rhrText = form.rhr === null ? '' : String(form.rhr);
@@ -140,7 +148,7 @@ export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, in
             <div className="sub">
               {readOnly
                 ? 'Submitted more than 10 minutes ago — view only.'
-                : 'Takes about 45 seconds. Everything stays on this device.'}
+                : 'Takes about 45 seconds. Your check-in syncs privately to your account.'}
             </div>
           </div>
           <button className="icon-btn" style={{ marginLeft: 'auto' }} onClick={onClose} aria-label="Close">
@@ -299,9 +307,9 @@ export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, in
               <button
                 className="btn btn-danger btn-sm"
                 type="button"
-                onClick={() => {
-                  onDelete(existing.id);
-                  onClose();
+                onClick={async () => {
+                  const ok = await onDelete?.(existing.id);
+                  if (ok !== false) onClose();
                 }}
               >
                 Delete
@@ -317,8 +325,8 @@ export function MorningCheckModal({ open, onClose, onSave, onDelete, profile, in
                 <button className="btn btn-ghost" type="button" onClick={onClose}>
                   Cancel
                 </button>
-                <button className="btn btn-primary" type="button" onClick={submit}>
-                  <IconCheck size={16} /> {existing ? 'Update entry' : 'Save check'}
+                <button className="btn btn-primary" type="button" onClick={submit} disabled={saving}>
+                  <IconCheck size={16} /> {saving ? 'Saving…' : existing ? 'Update entry' : 'Save check'}
                 </button>
               </>
             )}

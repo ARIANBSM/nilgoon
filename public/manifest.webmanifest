@@ -1,7 +1,7 @@
 {
   "name": "NILGOON — Swimmer Performance & Monitoring",
   "short_name": "NILGOON",
-  "description": "Daily morning check, readiness scoring and training-load monitoring for competitive swimmers. Your data stays on your device.",
+  "description": "Daily morning check, readiness scoring and training-load monitoring for competitive swimmers. Syncs privately to your account.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

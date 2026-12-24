@@ -125,7 +125,7 @@ export function TrainingReportModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onSave: (draft: Omit<TrainingSession, 'id' | 'createdAt'>, id?: string) => void;
+  onSave: (draft: Omit<TrainingSession, 'id' | 'createdAt'>, id?: string) => boolean | void | Promise<boolean | void>;
   existing?: TrainingSession | null;
   defaultDate?: ISODate;
 }) {

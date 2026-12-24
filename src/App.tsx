@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import type { NilgoonData, MorningCheck, TrainingSession } from './lib/types';
 import { loadData, upsertCheck, deleteCheck, upsertSession, deleteSession, type CheckDraft } from './lib/storage';
+import type { NilgoonData, MorningCheck, TrainingSession } from './lib/types';
 import { todayISO, fmtLong, isCheckLocked } from './lib/utils';
 import { buildDailyReport } from './lib/scoring';
 import { routeFromHash, TITLES, navFor } from './lib/nav';
@@ -17,6 +17,7 @@ import {
   saveSessionRow,
   deleteSessionRow,
   importLocalData,
+  restoreMissingRows,
   deleteOwnAccount,
   wipeUserRecords,
 } from './lib/cloud';
@@ -556,66 +557,148 @@ function AuthedApp({
   );
 
   const handleSaveCheck = useCallback(
-    (draft: CheckDraft) => {
-      if (existing && isCheckLocked(existing, Date.now())) {
+    async (draft: CheckDraft): Promise<boolean> => {
+      const before = data.checks.find((c) => (existing ? c.id === existing.id : c.date === draft.date)) ?? null;
+      if (before && isCheckLocked(before, Date.now())) {
         notify('This check-in is locked — it can only be edited within 10 minutes of submitting');
-        return;
+        return false;
       }
-      const next = upsertCheck(data, draft, existing?.id);
+      const next = upsertCheck(data, draft, existing?.id ?? before?.id);
       const saved = next.checks.find((c) => c.date === draft.date) ?? null;
       setData(next);
-      if (saved) {
-        saveCheckRow(user.id, saved).then(
-          () => notify('Morning Check saved'),
-          () => notify('Sync failed — your check was not saved to your account'),
-        );
+      if (!saved) return false;
+      try {
+        await saveCheckRow(user.id, saved);
+        notify('Morning Check saved');
+        return true;
+      } catch {
+        // Undo only this write, so any other change made meanwhile survives.
+        setData((d) => ({
+          ...d,
+          checks: before
+            ? d.checks.map((c) => (c.id === before.id ? before : c))
+            : d.checks.filter((c) => c.id !== saved.id),
+        }));
+        notify('Sync failed — your check was not saved to your account');
+        return false;
       }
     },
     [data, existing, user.id, notify],
   );
 
   const handleDeleteCheck = useCallback(
-    (id: string) => {
+    async (id: string): Promise<boolean> => {
       const target = data.checks.find((c) => c.id === id);
       if (target && isCheckLocked(target, Date.now())) {
         notify('This check-in is locked — it can only be deleted within 10 minutes of submitting');
-        return;
+        return false;
       }
       setData(deleteCheck(data, id));
-      deleteCheckRow(user.id, id).then(
-        () => notify('Entry deleted'),
-        () => notify('Sync failed — entry may reappear on refresh'),
-      );
+      try {
+        await deleteCheckRow(user.id, id);
+        notify('Entry deleted');
+        return true;
+      } catch {
+        if (target) {
+          setData((d) =>
+            d.checks.some((c) => c.id === target.id)
+              ? d
+              : { ...d, checks: [target, ...d.checks].sort((a, b) => (a.date < b.date ? 1 : -1)) },
+          );
+        }
+        notify('Sync failed — entry was not deleted from your account');
+        return false;
+      }
     },
     [data, user.id, notify],
   );
 
   const handleSaveSession = useCallback(
-    (draft: Omit<TrainingSession, 'id' | 'createdAt'>, id?: string) => {
+    async (draft: Omit<TrainingSession, 'id' | 'createdAt'>, id?: string): Promise<boolean> => {
+      const before = id ? data.sessions.find((s) => s.id === id) ?? null : null;
       const next = upsertSession(data, draft, id);
       const saved = id
         ? next.sessions.find((s) => s.id === id) ?? null
         : next.sessions.find((s) => !data.sessions.some((o) => o.id === s.id)) ?? null;
       setData(next);
-      if (saved) {
-        saveSessionRow(user.id, saved).then(
-          () => notify(id ? 'Session updated' : 'Session logged'),
-          () => notify('Sync failed — session was not saved to your account'),
-        );
+      if (!saved) return false;
+      try {
+        await saveSessionRow(user.id, saved);
+        notify(id ? 'Session updated' : 'Session logged');
+        return true;
+      } catch {
+        setData((d) => ({
+          ...d,
+          sessions: before
+            ? d.sessions.map((s) => (s.id === before.id ? before : s))
+            : d.sessions.filter((s) => s.id !== saved.id),
+        }));
+        notify('Sync failed — session was not saved to your account');
+        return false;
       }
     },
     [data, user.id, notify],
   );
 
   const handleDeleteSession = useCallback(
-    (id: string) => {
+    async (id: string): Promise<boolean> => {
+      const target = data.sessions.find((s) => s.id === id) ?? null;
       setData(deleteSession(data, id));
-      deleteSessionRow(user.id, id).then(
-        () => notify('Session deleted'),
-        () => notify('Sync failed — session may reappear on refresh'),
-      );
+      try {
+        await deleteSessionRow(user.id, id);
+        notify('Session deleted');
+        return true;
+      } catch {
+        if (target) {
+          setData((d) =>
+            d.sessions.some((s) => s.id === target.id)
+              ? d
+              : { ...d, sessions: [target, ...d.sessions].sort((a, b) => (a.date < b.date ? 1 : -1)) },
+          );
+        }
+        notify('Sync failed — session was not deleted from your account');
+        return false;
+      }
     },
     [data, user.id, notify],
+  );
+
+  /** Profile: backup restore uploads only missing rows; demo week uploads its sample checks. */
+  const handleRestoreBackup = useCallback(
+    async (backup: NilgoonData): Promise<{ checks: number; sessions: number }> => {
+      const checks = backup.checks.filter((c) => !data.checks.some((own) => own.date === c.date));
+      const sessions = backup.sessions.filter((s) => !data.sessions.some((own) => own.id === s.id));
+      if (checks.length || sessions.length) {
+        await restoreMissingRows(user.id, checks, sessions);
+        const checkMap = new Map(data.checks.map((c) => [c.date, c]));
+        for (const c of checks) checkMap.set(c.date, c);
+        const sessionMap = new Map(data.sessions.map((s) => [s.id, s]));
+        for (const s of sessions) sessionMap.set(s.id, s);
+        setData((d) => ({
+          ...d,
+          checks: [...checkMap.values()].sort((a, b) => (a.date < b.date ? 1 : -1)),
+          sessions: [...sessionMap.values()].sort((a, b) => (a.date < b.date ? 1 : -1)),
+        }));
+      }
+      return { checks: checks.length, sessions: sessions.length };
+    },
+    [data, user.id],
+  );
+
+  const handleAddSampleDays = useCallback(
+    async (filled: NilgoonData): Promise<number> => {
+      const checks = filled.checks.filter((c) => !data.checks.some((own) => own.date === c.date));
+      if (!checks.length) return 0;
+      await restoreMissingRows(user.id, checks, []);
+      const checkMap = new Map(data.checks.map((c) => [c.date, c]));
+      for (const c of checks) checkMap.set(c.date, c);
+      setData((d) => ({
+        ...d,
+        checks: [...checkMap.values()].sort((a, b) => (a.date < b.date ? 1 : -1)),
+      }));
+      return checks.length;
+    },
+    [data, user.id],
   );
 
   const scheduleProfileSave = useCallback(
@@ -758,7 +841,8 @@ function AuthedApp({
             }}
             onEraseAll={eraseAll}
             onToast={notify}
-            onReplaceData={(next) => setData(next)}
+            onRestoreBackup={handleRestoreBackup}
+            onAddSampleDays={handleAddSampleDays}
             onNavigate={(r) => navigate('/' + r)}
             onSettingsChange={(patch) =>
               setData((d) => {

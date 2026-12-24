@@ -1,14 +1,15 @@
 # NILGOON — Swimmer Performance & Monitoring
 
-A local-first athlete-monitoring platform for competitive swimmers. Every morning a swimmer
-answers a short wellness check; NILGOON scores sleep, recovery, fatigue, stress and wellness
-against that swimmer's **own** rolling baseline, and turns them into one readiness number with a
-plain-language explanation.
+A privacy-first athlete-monitoring platform for competitive swimmers with private accounts. Every
+morning a swimmer answers a short wellness check; NILGOON scores sleep, recovery, fatigue, stress
+and wellness against that swimmer's **own** rolling baseline, and turns them into one readiness
+number with a plain-language explanation.
 
 Live app: **https://arianbsm.github.io/nilgoon/**
 
-No account, no server, no analytics. Data is stored in the browser's `localStorage` and never
-leaves the device unless you export it.
+NILGOON requires a private account. Check-ins, sessions and profile details sync to a
+Supabase-backed Postgres database and are protected by row-level security. No analytics, ads or
+third-party trackers beyond the Google Fonts stylesheet.
 
 ---
 
@@ -240,9 +241,11 @@ npm run lint         # oxlint
 ### Running the tests
 
 ```bash
-node scripts/coach_unit_test.mjs      # 28 pure-logic tests (alerts, summaries, aggregates, CSV, routes, nav)
-node scripts/training_unit_test.mjs   # 21 tests: six Pool categories, legacy mapping, filters, unchanged load
-node scripts/routine_unit_test.mjs    # 18 tests: 7 default slots, progress, statuses, times, templates
+npm test                              # all four unit suites below (97 tests, cross-platform)
+npm run test:unit                     # 28 pure-logic tests (alerts, summaries, aggregates, CSV, routes, nav)
+npm run test:training                 # 21 tests: six Pool categories, legacy mapping, filters, unchanged load
+npm run test:gym                      # 29 tests: gym categories, body regions, muscle groups, insights
+npm run test:routine                  # 19 tests: 7 default slots, progress, statuses, times, templates
 npm run build                         # type-check + production build
 python3 scripts/owner_rls_test.py     # 130 live Owner/role/suspension/audit/coach+admin code checks
 python3 scripts/coach_rls_test.py     # 55 live coach-workflow RLS checks
@@ -365,20 +368,21 @@ Profile         { fullName, birthYear, stroke, level, weeklyHours, sleepNeedHour
 ```
 
 The whole store is versioned (`schema: 1`) and sanitised on load — malformed or partially written
-data is repaired rather than crashing the app. Because all reads/writes go through
-`src/lib/storage.ts`, swapping `localStorage` for a REST API later touches one file.
+data is repaired rather than crashing the app. Pure state-update helpers live in `src/lib/storage.ts`
+(shared by the UI and the unit tests); Supabase persistence lives in `src/lib/cloud.ts`.
+`localStorage` keeps only the legacy pre-account records (offered once for import) and the painted
+theme.
 
 ---
 
 ## Privacy
 
-- No account, no server, no third-party requests at runtime except the Google Fonts stylesheet.
-- Data lives in `localStorage` under `nilgoon.data.v1` on the swimmer's own device.
-- Per-entry delete, or **Delete all stored records** in Profile.
-- CSV exports (checks, sessions) and a full JSON backup/restore are the only ways data leaves the
-  browser — and they are user-initiated.
-- No API keys, tokens or personal athlete data are committed to this repository. `.gitignore`
-  excludes `.env*`, key material and build output.
+- NILGOON requires an account. Morning checks, sessions, profile details and display preferences are stored in your private Supabase database and protected by row-level security, so only your signed-in account can read or change them.
+- No analytics, ads or third-party trackers. The only external asset at runtime is the Google Fonts stylesheet.
+- A Morning Check can be edited or deleted within 10 minutes of submitting. **Delete all stored records** in Profile clears every check-in and session through the `wipe_own_records()` function, and **Delete account** removes the auth user and all records.
+- CSV exports (checks, sessions), a full JSON backup and restore are user-initiated. Restoring a backup adds records missing from your account and keeps existing check-ins for dates already saved.
+- The legacy `nilgoon.data.v1` `localStorage` key holds pre-account records offered once for import, plus the last painted theme. Nothing from it is uploaded unless you approve the import.
+- No API keys, tokens or personal athlete data are committed to this repository. `.gitignore` excludes `.env*`, key material and build output.
 
 ---
 
@@ -388,22 +392,23 @@ NILGOON requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md)
 
 ## Deployment
 
-The repository ships with `.github/workflows/deploy.yml`, which builds on every push to `main` and
-publishes `dist/` to GitHub Pages.
-
-**One-time setup** — Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+GitHub Pages serves the site from the **`gh-pages`** branch: `main` holds the source, and a build
+of `dist/` (with `.nojekyll`, `index.html`, `404.html` and `assets/`) is published to `gh-pages`
+after each change. There is no GitHub Actions build workflow in this repository, so the build env
+variables must be present locally when you build.
 
 **Manual deploy** (also valid for Netlify, Vercel, Cloudflare Pages or any static host):
 
 ```bash
 npm ci
-npm run build      # → dist/
+VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... npm run build   # → dist/
 ```
 
-Upload `dist/`. `vite.config.ts` sets `base: './'`, so the build works from a project subpath
-(`user.github.io/nilgoon/`) or a custom domain without changes. Routing is hash-based
-(`#/performance`), so no server-side rewrite rules are needed; the workflow nevertheless also
-copies `index.html` to `404.html` for direct-link safety.
+Publish the contents of `dist/` to `gh-pages` (or upload them to any static host). `vite.config.ts`
+sets `base: './'`, so the build works from a project subpath (`user.github.io/nilgoon/`) or a
+custom domain without changes. Routing is hash-based (`#/performance`), so no server-side rewrite
+rules are needed; the published `gh-pages` branch also ships `index.html` as `404.html` for
+direct-link safety.
 
 ---
 

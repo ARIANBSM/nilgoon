@@ -33,7 +33,9 @@ all RLS policies. Both are idempotent.
 
 Run [`supabase/training_categories.sql`](supabase/training_categories.sql) (Pool workout categories),
 [`supabase/daily_routine.sql`](supabase/daily_routine.sql) (Daily Routine planner tables + RLS) and
-[`supabase/morning_check_lock.sql`](supabase/morning_check_lock.sql) (10-minute Morning Check edit lock).
+[`supabase/morning_check_lock.sql`](supabase/morning_check_lock.sql) (10-minute Morning Check edit lock) and
+[`supabase/wipe_records.sql`](supabase/wipe_records.sql) (`wipe_own_records()` RPC, so **Delete all
+stored records** can clear locked check-ins too).
 
 Optionally run [`supabase/coach_access_codes.sql`](supabase/coach_access_codes.sql) and
 [`supabase/admin_access_codes.sql`](supabase/admin_access_codes.sql) (Owner-issued single-use coach / admin

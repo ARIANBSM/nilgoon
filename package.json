@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "test": "node scripts/coach_unit_test.mjs && node scripts/training_unit_test.mjs && node scripts/gym_unit_test.mjs && node scripts/routine_unit_test.mjs",
     "test:unit": "node scripts/coach_unit_test.mjs",
     "test:rls": "python3 scripts/coach_rls_test.py",
     "test:owner": "python3 scripts/owner_rls_test.py",

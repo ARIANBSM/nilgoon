@@ -154,11 +154,11 @@ export function Methodology() {
 
       <Card style={{ marginTop: 16 }}>
         <CardHead title="Data & privacy" />
-        <div className="formula">{`Storage: browser localStorage, key "nilgoon.data.v1"
-Transmission: none — there is no backend, no account, no analytics
+        <div className="formula">{`Storage: Supabase Postgres, one row per record, scoped to your account by row-level security
+Local storage: legacy "nilgoon.data.v1" only for the painted theme and pre-account records offered for import
+Transmission: Supabase Auth + REST over HTTPS; no analytics, ads or third-party trackers (Google Fonts stylesheet only)
 Export: CSV (checks, sessions) and JSON full backup
-Deletion: per-entry, or "Delete all stored records" in Profile
-Backend readiness: all persistence is funnelled through src/lib/storage.ts, so swapping localStorage for an API later touches one file`}</div>
+Deletion: per-entry within 10 minutes of submitting, or "Delete all stored records" in Profile`}</div>
       </Card>
     </>
   );

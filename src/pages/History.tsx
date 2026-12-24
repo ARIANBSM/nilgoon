@@ -14,7 +14,7 @@ export function History({
 }: {
   data: NilgoonData;
   onEdit: (c: MorningCheck) => void;
-  onDelete: (id: string) => void;
+  onDelete: (id: string) => boolean | void | Promise<boolean | void>;
   onOpenCheck: (date?: ISODate) => void;
 }) {
   const [range, setRange] = useState<7 | 30 | 90 | 365>(30);

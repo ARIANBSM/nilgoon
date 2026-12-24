@@ -1,14 +1,30 @@
 /* Unit tests for the Training Report v2 category helpers + unchanged load. */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 
-const OUT = `${process.cwd()}/node_modules/.tmp/ngtrain`;
+const OUT = join(process.cwd(), 'node_modules', '.tmp', 'ngtrain');
 rmSync(OUT, { recursive: true, force: true });
-execSync(
-  `./node_modules/.bin/tsc --ignoreConfig --outDir ${OUT} --module commonjs --target es2022 --skipLibCheck --moduleResolution bundler --esModuleInterop ` +
-    `src/lib/workoutCategories.ts src/lib/utils.ts`,
+execFileSync(
+  process.execPath,
+  [
+    join(process.cwd(), 'node_modules', 'typescript', 'bin', 'tsc'),
+    '--ignoreConfig',
+    '--outDir',
+    OUT,
+    '--module',
+    'commonjs',
+    '--target',
+    'es2022',
+    '--skipLibCheck',
+    '--moduleResolution',
+    'bundler',
+    '--esModuleInterop',
+    'src/lib/workoutCategories.ts',
+    'src/lib/utils.ts',
+  ],
   { stdio: 'inherit' },
 );
 const require = createRequire(import.meta.url);

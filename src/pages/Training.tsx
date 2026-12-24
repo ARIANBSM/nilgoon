@@ -19,13 +19,14 @@ export function Training({
   onDelete,
 }: {
   data: NilgoonData;
-  onSave: (draft: Omit<TrainingSession, 'id' | 'createdAt'>, id?: string) => void;
-  onDelete: (id: string) => void;
+  onSave: (draft: Omit<TrainingSession, 'id' | 'createdAt'>, id?: string) => boolean | void | Promise<boolean | void>;
+  onDelete: (id: string) => boolean | void | Promise<boolean | void>;
 }) {
   const [reportOpen, setReportOpen] = useState(false);
   const [editing, setEditing] = useState<TrainingSession | null>(null);
   const [range, setRange] = useState<7 | 30 | 90>(30);
   const [filter, setFilter] = useState('all');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const today = todayISO();
   const dates = useMemo(() => dateRange(today, range), [today, range]);
@@ -301,9 +302,21 @@ export function Training({
                       <button className="icon-btn" onClick={() => openEdit(s)} aria-label="Edit">
                         <IconEdit size={16} />
                       </button>{' '}
-                      <button className="icon-btn" onClick={() => onDelete(s.id)} aria-label="Delete">
-                        <IconTrash size={16} />
-                      </button>
+                      {confirmDeleteId === s.id ? (
+                        <button
+                          className="btn btn-danger btn-sm"
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            void onDelete(s.id);
+                          }}
+                        >
+                          Confirm delete
+                        </button>
+                      ) : (
+                        <button className="icon-btn" onClick={() => setConfirmDeleteId(s.id)} aria-label="Delete">
+                          <IconTrash size={16} />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
