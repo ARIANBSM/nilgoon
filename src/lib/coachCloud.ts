@@ -1,7 +1,6 @@
 import type {
   GymBodyRegion,
   GymExercise,
-  GymMuscleGroup,
   ISODate,
   MorningCheck,
   SessionType,
@@ -10,7 +9,8 @@ import type {
   Level,
   TrainingSession,
 } from './types';
-import { isBodyRegion, isGymFocus, isMuscleGroup } from './gymCategories';
+import { isBodyRegion, isGymFocus } from './gymCategories';
+import { isMissingMuscleSelectionsColumn, resolveSessionMuscleClassification } from './muscles';
 import type { AlertConfig } from './coachInsights';
 import { t } from './i18n/store';
 import { supabase } from './supabase';
@@ -150,6 +150,8 @@ type SessionRow = {
   notes: string | null;
   body_regions: string[] | null;
   muscle_groups: string[] | null;
+  /** Added by supabase/muscle_selection_studio.sql; absent on older databases. */
+  muscle_selections?: unknown | null;
   training_focus: string | null;
   secondary_focus: string | null;
   exercise_count: number | null;
@@ -182,6 +184,12 @@ export function mapCheckRow(r: CheckRow): MorningCheck {
 }
 
 export function mapSessionRow(r: SessionRow): TrainingSession {
+  const bodyRegions = r.type === 'Gym'
+    ? (((r.body_regions ?? []) as unknown[]).filter(isBodyRegion) as GymBodyRegion[])
+    : [];
+  const classification = r.type === 'Gym'
+    ? resolveSessionMuscleClassification(bodyRegions, r.muscle_selections, r.muscle_groups)
+    : { muscleSelections: [], muscleGroups: [] };
   return {
     id: r.id,
     date: r.date.slice(0, 10) as ISODate,
@@ -191,8 +199,9 @@ export function mapSessionRow(r: SessionRow): TrainingSession {
     rpe: r.rpe,
     distanceM: r.distance_m,
     notes: r.notes ?? '',
-    bodyRegions: ((r.body_regions ?? []) as unknown[]).filter(isBodyRegion) as GymBodyRegion[],
-    muscleGroups: ((r.muscle_groups ?? []) as unknown[]).filter(isMuscleGroup) as GymMuscleGroup[],
+    bodyRegions,
+    muscleGroups: classification.muscleGroups,
+    muscleSelections: classification.muscleSelections,
     trainingFocus: isGymFocus(r.training_focus) ? r.training_focus : null,
     secondaryFocus: isGymFocus(r.secondary_focus) ? r.secondary_focus : null,
     exerciseCount: r.exercise_count ?? null,
@@ -256,18 +265,27 @@ export async function loadAthleteChecks(ids: string[], since?: ISODate): Promise
 export async function loadAthleteSessions(ids: string[], since?: ISODate): Promise<Record<string, TrainingSession[]>> {
   const out: Record<string, TrainingSession[]> = {};
   if (!ids.length) return out;
+  const baseColumns =
+    'id, user_id, date, type, workout_category, duration_min, rpe, distance_m, notes, body_regions, muscle_groups, training_focus, secondary_focus, exercise_count, working_sets, exercise_details, created_at';
   for (let i = 0; i < ids.length; i += 25) {
     const chunk = ids.slice(i, i + 25);
-    const rows = await fetchPaged<SessionRow>((from, to) => {
-      let q = client()
-        .from('training_sessions')
-        .select(
-          'id, user_id, date, type, workout_category, duration_min, rpe, distance_m, notes, body_regions, muscle_groups, training_focus, secondary_focus, exercise_count, working_sets, exercise_details, created_at',
-        )
-        .in('user_id', chunk);
-      if (since) q = q.gte('date', since);
-      return q.order('date', { ascending: true }).range(from, to);
-    });
+    const loadChunk = (columns: string) =>
+      fetchPaged<SessionRow>((from, to) => {
+        let q = client()
+          .from('training_sessions')
+          .select(columns)
+          .in('user_id', chunk);
+        if (since) q = q.gte('date', since);
+        return q.order('date', { ascending: true }).range(from, to);
+      });
+    let rows: SessionRow[];
+    try {
+      rows = await loadChunk(`${baseColumns}, muscle_selections`);
+    } catch (err) {
+      if (!isMissingMuscleSelectionsColumn(err)) throw err;
+      // Before supabase/muscle_selection_studio.sql: keep the coach view working.
+      rows = await loadChunk(baseColumns);
+    }
     for (const r of rows) {
       (out[r.user_id] ??= []).push(mapSessionRow(r));
     }

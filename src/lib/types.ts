@@ -31,6 +31,45 @@ export type GymMuscleGroup =
   | 'abs'
   | 'obliques'
   | 'lower_back';
+/** Anatomy views used by the Muscle Selection Studio. */
+export type AnatomyViewId = 'front' | 'back';
+/** Stable identifiers for the selectable muscle regions (left/right share one id). */
+export type MuscleRegionId =
+  | 'pec_clavicular'
+  | 'pec_sternocostal'
+  | 'deltoid_anterior'
+  | 'deltoid_lateral'
+  | 'biceps_brachii'
+  | 'forearms'
+  | 'rectus_abdominis_upper'
+  | 'rectus_abdominis_lower'
+  | 'external_obliques'
+  | 'quadriceps_rectus_femoris'
+  | 'quadriceps_vastus_lateralis'
+  | 'quadriceps_vastus_medialis'
+  | 'adductors'
+  | 'calves_gastrocnemius_medial'
+  | 'calves_gastrocnemius_lateral'
+  | 'calves_soleus'
+  | 'trapezius_upper'
+  | 'trapezius_middle'
+  | 'trapezius_lower'
+  | 'deltoid_posterior'
+  | 'rhomboids'
+  | 'latissimus_dorsi'
+  | 'triceps_brachii_long'
+  | 'triceps_brachii_lateral'
+  | 'erector_spinae'
+  | 'gluteus_maximus'
+  | 'hamstrings_biceps_femoris'
+  | 'hamstrings_medial';
+/** Role of a specific muscle inside one session. */
+export type MuscleRole = 'primary' | 'secondary';
+/** Persisted fine-grained selection (stable id, never a display name). */
+export interface MuscleSelection {
+  id: MuscleRegionId;
+  role: MuscleRole;
+}
 /** Primary/secondary training focus for Gym sessions. */
 export type GymFocus =
   | 'explosive_power'
@@ -82,7 +121,10 @@ export interface TrainingSession {
   notes?: string;
   /** Gym-only classification metadata. Never affects Training Load. */
   bodyRegions?: GymBodyRegion[];
+  /** Coarse groups kept in sync from `muscleSelections` for existing analytics and filters. */
   muscleGroups?: GymMuscleGroup[];
+  /** Optional fine-grained specific muscles with primary/secondary roles. */
+  muscleSelections?: MuscleSelection[];
   trainingFocus?: GymFocus | null;
   secondaryFocus?: GymFocus | null;
   exerciseCount?: number | null;

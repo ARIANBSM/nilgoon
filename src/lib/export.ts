@@ -1,4 +1,5 @@
 import type { MorningCheck, TrainingSession, NilgoonData } from './types';
+import { muscleSelectionsCsv } from './muscles';
 import { sessionLoad } from './utils';
 
 function escapeCell(v: unknown): string {
@@ -62,6 +63,7 @@ export function sessionsCsv(sessions: TrainingSession[]): string {
     'distance_m',
     'body_regions',
     'muscle_groups',
+    'muscle_selections',
     'training_focus',
     'secondary_focus',
     'exercise_count',
@@ -81,6 +83,7 @@ export function sessionsCsv(sessions: TrainingSession[]): string {
       s.distanceM,
       s.type === 'Gym' ? (s.bodyRegions ?? []).join('|') : '',
       s.type === 'Gym' ? (s.muscleGroups ?? []).join('|') : '',
+      s.type === 'Gym' ? muscleSelectionsCsv(s.muscleSelections) : '',
       s.type === 'Gym' ? (s.trainingFocus ?? '') : '',
       s.type === 'Gym' ? (s.secondaryFocus ?? '') : '',
       s.type === 'Gym' ? (s.exerciseCount ?? '') : '',

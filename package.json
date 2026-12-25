@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node scripts/coach_unit_test.mjs && node scripts/training_unit_test.mjs && node scripts/gym_unit_test.mjs && node scripts/routine_unit_test.mjs && node scripts/i18n_unit_test.mjs",
+    "test": "node scripts/coach_unit_test.mjs && node scripts/training_unit_test.mjs && node scripts/gym_unit_test.mjs && node scripts/routine_unit_test.mjs && node scripts/muscle_studio_unit_test.mjs && node scripts/i18n_unit_test.mjs",
     "test:unit": "node scripts/coach_unit_test.mjs",
     "test:rls": "python3 scripts/coach_rls_test.py",
     "test:owner": "python3 scripts/owner_rls_test.py",
@@ -19,6 +19,7 @@
     "test:routine:rls": "python3 scripts/routine_rls_test.py",
     "test:lock": "python3 scripts/check_lock_test.py",
     "test:gym": "node scripts/gym_unit_test.mjs",
+    "test:muscles": "node scripts/muscle_studio_unit_test.mjs",
     "test:gym:rls": "python3 scripts/gym_rls_test.py"
   },
   "dependencies": {

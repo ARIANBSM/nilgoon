@@ -1,7 +1,6 @@
 import type {
   GymBodyRegion,
   GymExercise,
-  GymMuscleGroup,
   NilgoonData,
   Profile,
   Settings,
@@ -13,7 +12,8 @@ import type {
   SwimCategory,
   ISODate,
 } from './types';
-import { isBodyRegion, isGymFocus, isMuscleGroup, normalizeBodyRegions, normalizeMuscles } from './gymCategories';
+import { isBodyRegion, isGymFocus, normalizeBodyRegions } from './gymCategories';
+import { isMissingMuscleSelectionsColumn, resolveSessionMuscleClassification } from './muscles';
 import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from './storage';
 import { isLang } from './i18n/core';
 import { t } from './i18n/store';
@@ -78,6 +78,8 @@ type SessionRow = {
   notes: string | null;
   body_regions: string[] | null;
   muscle_groups: string[] | null;
+  /** Added by supabase/muscle_selection_studio.sql. Absent on older databases. */
+  muscle_selections?: unknown | null;
   training_focus: string | null;
   secondary_focus: string | null;
   exercise_count: number | null;
@@ -90,9 +92,15 @@ type SessionRow = {
 export function gymRowFields(s: TrainingSession) {
   const isGym = s.type === 'Gym';
   const regions = isGym ? normalizeBodyRegions(s.bodyRegions ?? []) : [];
+  const { muscleSelections, muscleGroups } = resolveSessionMuscleClassification(
+    regions,
+    isGym ? s.muscleSelections : [],
+    isGym ? s.muscleGroups : [],
+  );
   return {
     body_regions: regions,
-    muscle_groups: isGym ? normalizeMuscles(regions, s.muscleGroups ?? []) : [],
+    muscle_groups: muscleGroups,
+    muscle_selections: muscleSelections,
     training_focus: isGym && isGymFocus(s.trainingFocus) ? s.trainingFocus : null,
     secondary_focus:
       isGym && isGymFocus(s.secondaryFocus) && s.secondaryFocus !== s.trainingFocus ? s.secondaryFocus : null,
@@ -102,6 +110,37 @@ export function gymRowFields(s: TrainingSession) {
       ? (s.exerciseDetails ?? []).filter((e) => e && typeof e.name === 'string' && e.name.trim().length > 0)
       : [],
   };
+}
+
+function muscleSelectionsMigrationError(): Error {
+  return new Error(
+    t('Specific muscle selections need the Supabase migration (supabase/muscle_selection_studio.sql) before they can sync.'),
+  );
+}
+
+type SessionUpsertOptions = { onConflict: string; ignoreDuplicates?: boolean };
+
+/**
+ * Upsert training_sessions rows. Before the migration, saves with no specific
+ * muscles retry without the unknown column. A save containing specific muscles
+ * fails loudly instead of silently dropping data.
+ */
+async function upsertSessionRows(rows: Record<string, unknown>[], options: SessionUpsertOptions): Promise<void> {
+  const client = db();
+  const { error } = await client.from('training_sessions').upsert(rows, options);
+  if (!error) return;
+  if (!isMissingMuscleSelectionsColumn(error)) throw error;
+  const hasFineSelections = rows.some(
+    (row) => Array.isArray(row.muscle_selections) && row.muscle_selections.length > 0,
+  );
+  if (hasFineSelections) throw muscleSelectionsMigrationError();
+  const legacyRows = rows.map((row) => {
+    const copy = { ...row };
+    delete copy.muscle_selections;
+    return copy;
+  });
+  const retry = await client.from('training_sessions').upsert(legacyRows, options);
+  if (retry.error) throw retry.error;
 }
 
 type SettingsRow = {
@@ -171,24 +210,33 @@ export async function loadCloudData(userId: string, email: string): Promise<Nilg
     updatedAt: r.updated_at,
   }));
 
-  const sessions: TrainingSession[] = ((sessionsRes.data as SessionRow[] | null) ?? []).map((r) => ({
-    id: r.id,
-    date: r.date.slice(0, 10),
-    type: r.type as SessionType,
-    workoutCategory: (r.workout_category as SwimCategory | null) ?? null,
-    durationMin: r.duration_min,
-    rpe: r.rpe,
-    distanceM: r.distance_m,
-    notes: r.notes ?? '',
-    bodyRegions: ((r.body_regions ?? []) as unknown[]).filter(isBodyRegion) as GymBodyRegion[],
-    muscleGroups: ((r.muscle_groups ?? []) as unknown[]).filter(isMuscleGroup) as GymMuscleGroup[],
-    trainingFocus: isGymFocus(r.training_focus) ? r.training_focus : null,
-    secondaryFocus: isGymFocus(r.secondary_focus) ? r.secondary_focus : null,
-    exerciseCount: r.exercise_count ?? null,
-    workingSets: r.working_sets ?? null,
-    exerciseDetails: Array.isArray(r.exercise_details) ? r.exercise_details : [],
-    createdAt: r.created_at,
-  }));
+  const sessions: TrainingSession[] = ((sessionsRes.data as SessionRow[] | null) ?? []).map((r) => {
+    const bodyRegions = r.type === 'Gym'
+      ? (((r.body_regions ?? []) as unknown[]).filter(isBodyRegion) as GymBodyRegion[])
+      : [];
+    const classification = r.type === 'Gym'
+      ? resolveSessionMuscleClassification(bodyRegions, r.muscle_selections, r.muscle_groups)
+      : { muscleSelections: [], muscleGroups: [] };
+    return {
+      id: r.id,
+      date: r.date.slice(0, 10),
+      type: r.type as SessionType,
+      workoutCategory: (r.workout_category as SwimCategory | null) ?? null,
+      durationMin: r.duration_min,
+      rpe: r.rpe,
+      distanceM: r.distance_m,
+      notes: r.notes ?? '',
+      bodyRegions,
+      muscleGroups: classification.muscleGroups,
+      muscleSelections: classification.muscleSelections,
+      trainingFocus: isGymFocus(r.training_focus) ? r.training_focus : null,
+      secondaryFocus: isGymFocus(r.secondary_focus) ? r.secondary_focus : null,
+      exerciseCount: r.exercise_count ?? null,
+      workingSets: r.working_sets ?? null,
+      exerciseDetails: Array.isArray(r.exercise_details) ? r.exercise_details : [],
+      createdAt: r.created_at,
+    };
+  });
 
   // Make sure the account has a profile row with the auth email if missing.
   if (!pr) {
@@ -286,22 +334,23 @@ export async function deleteCheckRow(userId: string, id: string): Promise<void> 
 }
 
 export async function saveSessionRow(userId: string, session: TrainingSession): Promise<void> {
-  const { error } = await db().from('training_sessions').upsert(
-    {
-      id: session.id,
-      user_id: userId,
-      date: session.date,
-      type: session.type,
-      workout_category: session.type === 'Pool' ? (session.workoutCategory ?? null) : null,
-      duration_min: session.durationMin,
-      rpe: session.rpe,
-      distance_m: session.distanceM,
-      notes: session.notes ?? '',
-      ...gymRowFields(session),
-    },
+  await upsertSessionRows(
+    [
+      {
+        id: session.id,
+        user_id: userId,
+        date: session.date,
+        type: session.type,
+        workout_category: session.type === 'Pool' ? (session.workoutCategory ?? null) : null,
+        duration_min: session.durationMin,
+        rpe: session.rpe,
+        distance_m: session.distanceM,
+        notes: session.notes ?? '',
+        ...gymRowFields(session),
+      },
+    ],
     { onConflict: 'id' },
   );
-  if (error) throw error;
 }
 
 export async function deleteSessionRow(userId: string, id: string): Promise<void> {
@@ -359,8 +408,7 @@ export async function importLocalData(userId: string, email: string, data: Nilgo
       ...gymRowFields(s),
       created_at: s.createdAt,
     }));
-    const { error } = await client.from('training_sessions').upsert(rows, { onConflict: 'id' });
-    if (error) throw error;
+    await upsertSessionRows(rows, { onConflict: 'id' });
   }
 }
 
@@ -412,8 +460,7 @@ export async function restoreMissingRows(userId: string, checks: MorningCheck[],
       ...gymRowFields(s),
       created_at: s.createdAt,
     }));
-    const { error } = await client.from('training_sessions').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
-    if (error) throw error;
+    await upsertSessionRows(rows, { onConflict: 'id', ignoreDuplicates: true });
   }
 }
 

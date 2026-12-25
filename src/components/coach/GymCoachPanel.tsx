@@ -5,6 +5,7 @@ import type { GymBodyRegion, GymFocus, TrainingSession } from '../../lib/types';
 import { sessionLoad, fmtShort } from '../../lib/utils';
 import { Modal } from './bits';
 import { BODY_REGIONS, GYM_FOCUSES, MUSCLE_GROUPS, UNCLASSIFIED, bodyRegionsLabel, derivedExerciseCount, derivedWorkingSets, gymMatchesFocus, gymMatchesRegion, gymSessionLabel, isGymFocus, isGymSession, muscleGroupsLabel, validExercises } from '../../lib/gymCategories';
+import { muscleRegionMeta, selectionsForRole } from '../../lib/muscles';
 
 /**
  * Read-only Gym training history for one swimmer in the Coach Dashboard.
@@ -29,6 +30,8 @@ export function CoachGymPanel({
   const totalMin = filtered.reduce((a, s) => a + s.durationMin, 0);
   const avgRpe = filtered.length ? Math.round(filtered.reduce((a, s) => a + s.rpe, 0) / filtered.length * 10) / 10 : null;
   const totalLoad = filtered.reduce((a, s) => a + sessionLoad(s), 0);
+  const openPrimary = open ? selectionsForRole(open.muscleSelections ?? [], 'primary') : [];
+  const openSecondary = open ? selectionsForRole(open.muscleSelections ?? [], 'secondary') : [];
   return <section className="c-panel">
       <div className="c-panel-head" style={{
       flexWrap: 'wrap'
@@ -144,6 +147,27 @@ export function CoachGymPanel({
               <span className="k">{i18t("Muscle groups")}</span>
               <span className="v">{i18t(muscleGroupsLabel(open.muscleGroups ?? [])) || i18t('Not provided')}</span>
             </div>
+            {open.muscleSelections && open.muscleSelections.length > 0 && <div className="kv-row" style={{
+            gridColumn: '1 / -1'
+          }}>
+                <span className="k">{i18t("Specific muscles")}</span>
+                <span className="v">
+                  <div className="ms-compact-summary in-review">
+                    {openPrimary.length > 0 && <div className="ms-compact-row">
+                        <span className="ms-compact-role primary"><i aria-hidden="true" />{i18t("Primary")}</span>
+                        <div className="ms-compact-chips">
+                          {openPrimary.map(s => <span className="ms-compact-chip primary" key={s.id}>{muscleRegionMeta(s.id).commonName}</span>)}
+                        </div>
+                      </div>}
+                    {openSecondary.length > 0 && <div className="ms-compact-row">
+                        <span className="ms-compact-role secondary"><i aria-hidden="true" />{i18t("Secondary")}</span>
+                        <div className="ms-compact-chips">
+                          {openSecondary.map(s => <span className="ms-compact-chip secondary" key={s.id}>{muscleRegionMeta(s.id).commonName}</span>)}
+                        </div>
+                      </div>}
+                  </div>
+                </span>
+              </div>}
             <div className="kv-row">
               <span className="k">{i18t("Primary focus")}</span>
               <span className="v">{isGymFocus(open.trainingFocus) ? i18t(GYM_FOCUSES.find(f => f.id === open.trainingFocus)?.title ?? '') : i18t(UNCLASSIFIED)}</span>

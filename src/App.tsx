@@ -580,12 +580,12 @@ function AuthedApp({
       await saveSessionRow(user.id, saved);
       notify(id ? i18t('Session updated') : i18t('Session logged'));
       return true;
-    } catch {
+    } catch (err) {
       setData(d => ({
         ...d,
         sessions: before ? d.sessions.map(s => s.id === before.id ? before : s) : d.sessions.filter(s => s.id !== saved.id)
       }));
-      notify(i18t('Sync failed — session was not saved to your account'));
+      notify(err instanceof Error && /muscle_selection_studio\.sql/i.test(err.message) ? err.message : i18t('Sync failed — session was not saved to your account'));
       return false;
     }
   }, [data, user.id, notify]);

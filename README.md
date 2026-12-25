@@ -55,11 +55,32 @@ Session-RPE logging (`duration × RPE`) with a three-type Training Report: **Poo
 swimming categories — Aerobic / Endurance, Threshold, Sprint / Speed, Technique / Skills, Race
 Simulation, Recovery), **Gym** (then body areas, optional specific muscles and a training focus), or
 **Dryland**. Pool categories live in `training_sessions.workout_category`; Gym classification lives
-in structured columns (`body_regions`, `muscle_groups`, `training_focus`, `secondary_focus`,
-`exercise_count`, `working_sets`, `exercise_details`). Neither changes the load formula. Gym
-credentials: multi-select body areas (Upper Body, Lower Body, Core, Full Body — selecting all three
-individual areas becomes Full Body), optional muscle groups filtered by the chosen areas, one primary
+in structured columns (`body_regions`, `muscle_groups`, `muscle_selections`, `training_focus`,
+`secondary_focus`, `exercise_count`, `working_sets`, `exercise_details`). Neither changes the load
+formula. Gym credentials: multi-select body areas (Upper Body, Lower Body, Core, Full Body — selecting
+all three individual areas becomes Full Body), an optional **Muscle Selection Studio**, one primary
 focus plus an optional secondary focus, optional exercise-level details, and no distance field.
+
+**Muscle Selection Studio** (inside the Gym Training Report, no navigation or reload):
+“Select Specific Muscles (Optional)” opens a full-panel, dark-navy anatomy studio over the wizard so
+the form stays mounted. It ships an original hand-authored SVG body with instant **Front / Back**
+views, 20 required group entries and **28 individually selectable regions** (chest, abs, quadriceps,
+calves, trapezius, triceps and hamstrings are subdivided); both sides of a paired muscle share one
+stable ID, and Forearms/Calves appear in both views. Clicking a region selects it and shows its common
+name, anatomical name, location, selection status and **Primary target / Secondary / assisting**
+role controls; a summary panel groups selected muscles by role with individual remove, a live count
+and **Clear All**. The first new region defaults to primary and later ones to secondary until changed.
+The anatomy model, information card and summary stay synchronized, with keyboard-operable SVG
+regions, a focus trap, Escape/Back/Cancel draft discard and a sticky mobile footer. Confirm commits
+the draft, merges any required body areas into the existing selection (never removing them), derives
+the legacy coarse `muscle_groups` for existing analytics/filters/CSV/coach views, and shows a compact
+summary in the wizard. English/LTR and Persian/RTL switch live without losing draft selections.
+The studio stores stable IDs only; its optional JSON shape is
+`muscleSelections: [{ id, role }]`. Old coarse-only Gym rows are upgraded to representative fine
+regions when loaded/edited. The new `muscle_selections` Supabase column is added by
+[`supabase/muscle_selection_studio.sql`](supabase/muscle_selection_studio.sql). Before that migration,
+saves with no specific muscles still work and coach reads fall back gracefully; a save with specific
+muscles fails loudly with a migration message instead of silently dropping data.
 Daily and weekly load charts, 7-day and 28-day rolling totals, the acute:chronic ratio with a strain
 flag, a workout filter across the charts and history table, and a Gym insights block (frequency,
 duration, body-area/focus distribution, RPE trend, weekly/monthly activity, exercise history).
@@ -273,12 +294,13 @@ npm run lint         # oxlint
 ### Running the tests
 
 ```bash
-npm test                              # all five unit suites below (122 tests, cross-platform)
+npm test                              # all six unit suites below (148 tests, cross-platform)
 npm run test:unit                     # 28 pure-logic tests (alerts, summaries, aggregates, CSV, routes, nav)
 npm run test:training                 # 21 tests: six Pool categories, legacy mapping, filters, unchanged load
 npm run test:gym                      # 29 tests: gym categories, body regions, muscle groups, insights
 npm run test:routine                  # 19 tests: 7 default slots, progress, statuses, times, templates
-npm run test:i18n                     # 25 tests: language store, Jalali dates, digits, Persian pack integrity
+npm run test:muscles                  # 23 tests: Muscle Studio catalog, roles, legacy mapping, anatomy, CSV
+npm run test:i18n                     # 28 tests: language store, Jalali dates, digits, Persian pack integrity
 npm run build                         # type-check + production build
 python3 scripts/owner_rls_test.py     # 130 live Owner/role/suspension/audit/coach+admin code checks
 python3 scripts/coach_rls_test.py     # 55 live coach-workflow RLS checks
@@ -320,8 +342,11 @@ nilgoon/
 │   ├── main.tsx                    # entry point
 │   ├── App.tsx                     # shell: nav, routing, state, modal wiring
 │   ├── index.css                   # design system (tokens, components, responsive)
+│   ├── muscle-studio.css           # Muscle Selection Studio + wizard picker layer
 │   ├── lib/
-│   │   ├── types.ts                # domain types: MorningCheck, TrainingSession, scores
+│   │   ├── types.ts                # domain types: MorningCheck, TrainingSession, scores, muscle selections
+│   │   ├── muscles.ts              # stable muscle IDs, roles, legacy mapping, body-area sync helpers
+│   │   ├── muscleAnatomy.ts        # original hand-authored front/back SVG path data (mirrorable)
 │   │   ├── utils.ts                # dates, sleep maths, statistics, baselines, status bands
 │   │   ├── scoring.ts              # THE ENGINE — all formulas, explanations, daily report
 │   │   ├── storage.ts              # localStorage load/save/sanitise, CRUD helpers
@@ -330,6 +355,9 @@ nilgoon/
 │   │   ├── ui.tsx                  # Card, ScoreTile, Ring, Bar, StatusPill, Segmented
 │   │   ├── charts.tsx              # measured SVG line/bar/sparkline charts
 │   │   ├── icons.tsx               # inline icon set + logo
+│   │   ├── TrainingReportModal.tsx # Pool/Gym/Dryland wizard + studio launch/compact summary
+│   │   ├── MuscleSelectionStudio.tsx # full-panel studio: info, roles, summary, draft/confirm
+│   │   ├── MuscleAnatomyModel.tsx  # interactive SVG anatomy (front/back, hover/selection/keyboard)
 │   │   └── MorningCheckModal.tsx   # the daily check form, validation, saved summary
 │   └── pages/
 │       ├── Dashboard.tsx
@@ -351,6 +379,7 @@ nilgoon/
 ├── supabase/admin_access_codes.sql # Owner-issued single-use admin access codes
 ├── supabase/training_categories.sql # training_sessions.workout_category + constraints
 ├── supabase/gym_classification.sql  # Gym body areas, muscles, focus, exercise details + constraints
+├── supabase/muscle_selection_studio.sql # Gym muscle_selections jsonb + refreshed constraints/index
 ├── supabase/morning_check_lock.sql # 10-minute edit lock on morning_checks (RLS)
 ├── supabase/daily_routine.sql      # routine_days, routine_templates, routine_prefs + RLS
 ├── supabase/add_language.sql       # user_settings.language for account-synced English / Persian
@@ -363,6 +392,7 @@ nilgoon/
 ├── scripts/coach_unit_test.mjs     # pure logic tests (node)
 ├── scripts/training_unit_test.mjs  # training category/load tests (node)
 ├── scripts/routine_unit_test.mjs   # Daily Routine model tests (node)
+├── scripts/muscle_studio_unit_test.mjs # Muscle Studio catalog/roles/anatomy/legacy/CSV tests (node)
 ├── scripts/i18n_unit_test.mjs      # language store, Jalali dates, Persian pack integrity (node)
 ├── scripts/owner_rls_test.py       # live Owner/role/security checks
 ├── scripts/coach_rls_test.py       # live coach-workflow RLS checks
@@ -396,7 +426,8 @@ MorningCheck {
 TrainingSession {
   id, date, type, durationMin, rpe 1-10, distanceM | null, notes?,
   workoutCategory?,                    // Pool only — one of six swimming categories
-  bodyRegions?, muscleGroups?,         // Gym only — controlled enumerations
+  bodyRegions?, muscleGroups?,         // Gym only — controlled enumerations (muscleGroups derived from fine IDs)
+  muscleSelections?: { id: MuscleRegionId; role: 'primary' | 'secondary' }[], // Gym only — optional stable IDs
   trainingFocus?, secondaryFocus?,     // Gym only — explosive_power | strength | hypertrophy |
                                        //   muscular_endurance | circuit_conditioning | general_standard
   exerciseCount?, workingSets?, exerciseDetails?: GymExercise[]
@@ -427,7 +458,7 @@ account lives in `user_settings.language`.
 
 ## Accounts & authentication
 
-NILGOON requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the SQL schema, RLS policies, environment variables and deployment steps. Coach + Owner features need two additional migrations — [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) and [`supabase/owner_control.sql`](supabase/owner_control.sql) — plus the one-time Owner bootstrap (see [`OWNER_CONTROL.md`](OWNER_CONTROL.md) §2). Gym classification needs [`supabase/gym_classification.sql`](supabase/gym_classification.sql) (idempotent, applied after `schema.sql` and `training_categories.sql`). Language preference sync needs [`supabase/add_language.sql`](supabase/add_language.sql) (idempotent; the app works without it, keeping the choice on the device). Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time, the app shows a clearly-labelled setup screen instead of a fake login.
+NILGOON requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the SQL schema, RLS policies, environment variables and deployment steps. Coach + Owner features need two additional migrations — [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) and [`supabase/owner_control.sql`](supabase/owner_control.sql) — plus the one-time Owner bootstrap (see [`OWNER_CONTROL.md`](OWNER_CONTROL.md) §2). Gym classification needs [`supabase/gym_classification.sql`](supabase/gym_classification.sql) (idempotent, applied after `schema.sql` and `training_categories.sql`), and the Muscle Selection Studio column needs [`supabase/muscle_selection_studio.sql`](supabase/muscle_selection_studio.sql) (idempotent, applied after `gym_classification.sql`; until then saves with no specific muscles still work, while a non-empty specific-muscle save fails with a migration message instead of losing data). Language preference sync needs [`supabase/add_language.sql`](supabase/add_language.sql) (idempotent; the app works without it, keeping the choice on the device). Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time, the app shows a clearly-labelled setup screen instead of a fake login.
 
 ## Deployment
 

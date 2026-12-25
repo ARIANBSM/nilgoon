@@ -32,6 +32,9 @@ model, connections, invitations, notes, alerts, audit log, platform settings, th
 all RLS policies. Both are idempotent.
 
 Run [`supabase/training_categories.sql`](supabase/training_categories.sql) (Pool workout categories),
+[`supabase/gym_classification.sql`](supabase/gym_classification.sql) (Gym body areas, muscles, focus,
+exercise details) and [`supabase/muscle_selection_studio.sql`](supabase/muscle_selection_studio.sql)
+(Gym fine-grained `muscle_selections`, applied after `gym_classification.sql`),
 [`supabase/daily_routine.sql`](supabase/daily_routine.sql) (Daily Routine planner tables + RLS) and
 [`supabase/morning_check_lock.sql`](supabase/morning_check_lock.sql) (10-minute Morning Check edit lock) and
 [`supabase/wipe_records.sql`](supabase/wipe_records.sql) (`wipe_own_records()` RPC, so **Delete all

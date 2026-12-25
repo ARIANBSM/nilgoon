@@ -2,11 +2,13 @@ import { useLang } from "../lib/i18n/react";
 import { t as i18t, getLang } from "../lib/i18n/store";
 import { localeFor } from "../lib/i18n/core";
 import { useEffect, useMemo, useState } from 'react';
-import type { GymBodyRegion, GymExercise, GymFocus, GymMuscleGroup, ISODate, MainSessionType, SwimCategory, TrainingSession } from '../lib/types';
+import type { GymBodyRegion, GymExercise, GymFocus, GymMuscleGroup, ISODate, MainSessionType, MuscleSelection, SwimCategory, TrainingSession } from '../lib/types';
 import { todayISO } from '../lib/utils';
-import { IconCheck, IconClose, IconPlus, IconTrash } from './icons';
+import { IconCheck, IconChevronRight, IconClose, IconDumbbell, IconPlus, IconTrash } from './icons';
 import { MAIN_TYPES, SWIM_CATEGORIES, draftCategoryForEdit, draftTypeForEdit, swimCategoryMeta } from '../lib/workoutCategories';
-import { BODY_REGIONS, GYM_FOCUSES, MUSCLE_GROUPS, bodyRegionsLabel, gymFocusLabel, isGymFocus, isMuscleGroup, musclesForRegions, normalizeBodyRegions, normalizeMuscles, toggleBodyRegion, toggleMuscle, validExercises } from '../lib/gymCategories';
+import { BODY_REGIONS, GYM_FOCUSES, MUSCLE_GROUPS, bodyRegionsLabel, gymFocusLabel, isGymFocus, isMuscleGroup, musclesForRegions, normalizeBodyRegions, toggleBodyRegion, validExercises } from '../lib/gymCategories';
+import { deriveCoarseMuscleGroups, mergeRequiredBodyRegions, muscleRegionMeta, normalizeMuscleSelections, normalizeMuscleSelectionsForRegions, resolveMuscleSelections } from '../lib/muscles';
+import { MuscleSelectionStudio } from './MuscleSelectionStudio';
 type Step = 'type' | 'gym' | 'category' | 'metrics' | 'review';
 interface Draft {
   date: ISODate;
@@ -14,6 +16,7 @@ interface Draft {
   category: SwimCategory | null;
   bodyRegions: GymBodyRegion[];
   muscleGroups: GymMuscleGroup[];
+  muscleSelections: MuscleSelection[];
   focus: GymFocus | null;
   secondaryFocus: GymFocus | null;
   durationMin: number;
@@ -48,12 +51,19 @@ function cleanExercises(list: GymExercise[]): GymExercise[] {
 }
 function draftFor(existing: TrainingSession | null | undefined, defaultDate: ISODate): Draft {
   if (existing) {
+    const bodyRegions = normalizeBodyRegions(existing.bodyRegions ?? []);
+    // Rows saved before fine selections existed are upgraded from their coarse groups.
+    const muscleSelections = normalizeMuscleSelectionsForRegions(
+      bodyRegions,
+      resolveMuscleSelections(existing.muscleSelections, existing.muscleGroups ?? []),
+    );
     return {
       date: existing.date,
       type: draftTypeForEdit(existing),
       category: draftCategoryForEdit(existing),
-      bodyRegions: normalizeBodyRegions(existing.bodyRegions ?? []),
-      muscleGroups: normalizeMuscles(existing.bodyRegions ?? [], existing.muscleGroups ?? []),
+      bodyRegions,
+      muscleGroups: deriveCoarseMuscleGroups(muscleSelections),
+      muscleSelections,
       focus: isGymFocus(existing.trainingFocus) ? existing.trainingFocus : null,
       secondaryFocus: isGymFocus(existing.secondaryFocus) ? existing.secondaryFocus : null,
       durationMin: existing.durationMin,
@@ -73,6 +83,7 @@ function draftFor(existing: TrainingSession | null | undefined, defaultDate: ISO
     category: null,
     bodyRegions: [],
     muscleGroups: [],
+    muscleSelections: [],
     focus: null,
     secondaryFocus: null,
     durationMin: 90,
@@ -109,15 +120,17 @@ export function TrainingReportModal({
   const [step, setStep] = useState<Step>('type');
   const [form, setForm] = useState<Draft>(() => draftFor(existing, startDate));
   const [error, setError] = useState<string | null>(null);
-  const [musclesOpen, setMusclesOpen] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!open) return;
     setStep('type');
     setForm(draftFor(existing, startDate));
     setError(null);
-    setMusclesOpen(false);
+    setStudioOpen(false);
     setDetailsOpen(false);
+    setSaving(false);
   }, [open, existing, startDate]);
   const load = useMemo(() => form.durationMin > 0 && form.rpe ? Math.round(form.durationMin * form.rpe) : 0, [form.durationMin, form.rpe]);
   const steps = useMemo<Step[]>(() => {
@@ -152,18 +165,29 @@ export function TrainingReportModal({
     setError(null);
     setForm(f => {
       const nextRegions = toggleBodyRegion(f.bodyRegions, id);
+      const nextSelections = normalizeMuscleSelectionsForRegions(nextRegions, f.muscleSelections);
       return {
         ...f,
         bodyRegions: nextRegions,
-        muscleGroups: normalizeMuscles(nextRegions, f.muscleGroups)
+        muscleSelections: nextSelections,
+        muscleGroups: deriveCoarseMuscleGroups(nextSelections)
       };
     });
   };
-  const toggleMuscleChip = (id: GymMuscleGroup) => {
-    setForm(f => ({
-      ...f,
-      muscleGroups: toggleMuscle(f.muscleGroups, id, f.bodyRegions)
-    }));
+  const confirmMuscles = (nextSelections: MuscleSelection[]) => {
+    const normalized = normalizeMuscleSelections(nextSelections);
+    setError(null);
+    setForm(f => {
+      const bodyRegions = mergeRequiredBodyRegions(f.bodyRegions, normalized);
+      const muscleSelections = normalizeMuscleSelectionsForRegions(bodyRegions, normalized);
+      return {
+        ...f,
+        bodyRegions,
+        muscleSelections,
+        muscleGroups: deriveCoarseMuscleGroups(muscleSelections)
+      };
+    });
+    setStudioOpen(false);
   };
   const pickFocus = (id: GymFocus) => {
     setError(null);
@@ -205,7 +229,8 @@ export function TrainingReportModal({
     setError(null);
     if (step === 'category') setStep('type');else if (step === 'gym') setStep('type');else if (step === 'metrics') setStep(isPool ? 'category' : isGym ? 'gym' : 'type');else if (step === 'review') setStep('metrics');
   };
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     if (!form.date) return setError(i18t('Choose a session date.'));
     if (form.date > today) return setError(i18t('Future sessions cannot be logged.'));
     if (!form.type || !form.rpe) return setError(i18t('Complete the workout type and RPE first.'));
@@ -216,9 +241,14 @@ export function TrainingReportModal({
     }
     setError(null);
     const exercises = isGym ? cleanExercises(form.exercises) : [];
+    const normalizedRegions = normalizeBodyRegions(form.bodyRegions);
+    const normalizedSelections = isGym
+      ? normalizeMuscleSelectionsForRegions(normalizedRegions, form.muscleSelections)
+      : [];
     const gymDraft = isGym ? {
-      bodyRegions: normalizeBodyRegions(form.bodyRegions),
-      muscleGroups: normalizeMuscles(form.bodyRegions, form.muscleGroups),
+      bodyRegions: normalizedRegions,
+      muscleGroups: deriveCoarseMuscleGroups(normalizedSelections),
+      muscleSelections: normalizedSelections,
       trainingFocus: form.focus,
       secondaryFocus: form.secondaryFocus && form.secondaryFocus !== form.focus ? form.secondaryFocus : null,
       exerciseCount: form.exerciseCount ?? (exercises.length ? exercises.length : null),
@@ -230,23 +260,36 @@ export function TrainingReportModal({
     } : {
       bodyRegions: [] as GymBodyRegion[],
       muscleGroups: [] as GymMuscleGroup[],
+      muscleSelections: [] as MuscleSelection[],
       trainingFocus: null,
       secondaryFocus: null,
       exerciseCount: null,
       workingSets: null,
       exerciseDetails: [] as GymExercise[]
     };
-    onSave({
-      date: form.date,
-      type: form.type,
-      workoutCategory: form.type === 'Pool' ? form.category : null,
-      durationMin: Math.round(form.durationMin),
-      rpe: Math.round(form.rpe),
-      distanceM: isGym ? null : form.distanceM === null ? null : Math.round(form.distanceM),
-      notes: form.notes.slice(0, 300),
-      ...gymDraft
-    }, existing?.id);
-    onClose();
+    setSaving(true);
+    try {
+      const ok = await onSave({
+        date: form.date,
+        type: form.type,
+        workoutCategory: form.type === 'Pool' ? form.category : null,
+        durationMin: Math.round(form.durationMin),
+        rpe: Math.round(form.rpe),
+        distanceM: isGym ? null : form.distanceM === null ? null : Math.round(form.distanceM),
+        notes: form.notes.slice(0, 300),
+        ...gymDraft
+      }, existing?.id);
+      // Keep the completed form open if the account write failed, so nothing is lost.
+      if (ok === false) {
+        setError(i18t('Sync failed — session was not saved to your account'));
+        return;
+      }
+      onClose();
+    } catch {
+      setError(i18t('Sync failed — session was not saved to your account'));
+    } finally {
+      setSaving(false);
+    }
   };
   const stepTitle = step === 'type' ? i18t('Training type') : step === 'gym' ? i18t('Gym workout') : step === 'category' ? i18t('Swimming workout') : step === 'metrics' ? i18t('Workout metrics') : i18t('Review & save');
   const headTitle = step === 'gym' ? i18t('Gym Workout') : `${isGym ? '🏋️' : '🏊'} ${existing ? i18t('Edit Training Report') : i18t('Training Report')}`;
@@ -262,6 +305,22 @@ export function TrainingReportModal({
   };
   const selectedExerciseCount = cleanExercises(form.exercises).length;
   const derivedSetTotal = form.exercises.reduce((a, e) => a + (e.sets ?? 0), 0);
+  const specificPrimary = form.muscleSelections.filter(s => s.role === 'primary');
+  const specificSecondary = form.muscleSelections.filter(s => s.role === 'secondary');
+  const compactMuscles = <div className="ms-compact-summary" role="group" aria-label={i18t("Selected specific muscles")}>
+      {specificPrimary.length > 0 && <div className="ms-compact-row">
+          <span className="ms-compact-role primary"><i aria-hidden="true" />{i18t("Primary")}</span>
+          <div className="ms-compact-chips">
+            {specificPrimary.map(s => <span className="ms-compact-chip primary" key={s.id}>{muscleRegionMeta(s.id).commonName}</span>)}
+          </div>
+        </div>}
+      {specificSecondary.length > 0 && <div className="ms-compact-row">
+          <span className="ms-compact-role secondary"><i aria-hidden="true" />{i18t("Secondary")}</span>
+          <div className="ms-compact-chips">
+            {specificSecondary.map(s => <span className="ms-compact-chip secondary" key={s.id}>{muscleRegionMeta(s.id).commonName}</span>)}
+          </div>
+        </div>}
+    </div>;
   return <div className="overlay tr-overlay" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div className={`modal tr-modal${step === 'category' || step === 'gym' ? ' tr-modal-wide' : ''}${isGym ? ' tr-modal-gym' : ''}`} role="dialog" aria-modal="true" aria-labelledby="tr-title">
         <div className="tr-head">
@@ -334,33 +393,24 @@ export function TrainingReportModal({
                 {form.bodyRegions.length ? i18t('Selected: {list}', { list: i18t(regionTitle) }) : i18t('Select one or more areas — selecting all three becomes Full Body.')}
               </div>
 
-              <button type="button" className="tg-accordion-toggle" onClick={() => setMusclesOpen(v => !v)} aria-expanded={musclesOpen}>
-                <span>{i18t("Select Specific Muscles (Optional)")}</span>
-                <span className="tg-acc-meta">
-                  {form.muscleGroups.length ? i18t('{n} selected', { n: form.muscleGroups.length }) : i18t('Not required')}
-                  <span className={`tg-chev${musclesOpen ? ' open' : ''}`} aria-hidden="true">
-                    ▾
+              <button type="button" className="ms-launch" onClick={() => setStudioOpen(true)} aria-haspopup="dialog">
+                <span className="ms-launch-icon" aria-hidden="true">
+                  <IconDumbbell size={19} />
+                </span>
+                <span className="ms-launch-text">
+                  <span className="ms-launch-title">{i18t("Select Specific Muscles (Optional)")}</span>
+                  <span className="ms-launch-sub">
+                    {form.muscleSelections.length ? i18t('Open the anatomy studio to edit roles or add more muscles.') : i18t('Open the anatomy studio to target exact muscles and set primary or secondary roles.')}
+                  </span>
+                </span>
+                <span className="ms-launch-meta">
+                  {form.muscleSelections.length ? i18t('{n} selected', { n: form.muscleSelections.length }) : i18t('Not required')}
+                  <span className="ms-launch-arrow" aria-hidden="true">
+                    <IconChevronRight size={14} />
                   </span>
                 </span>
               </button>
-              {musclesOpen && (form.bodyRegions.length === 0 ? <div className="tg-empty-note">{i18t("Pick a body area above to see its muscle groups.")}</div> : <div className="tg-muscle-wrap">
-                    {['Upper Body', 'Lower Body', 'Core'].map(heading => {
-              const groups = relevantMuscles.filter(m => m.heading === heading);
-              if (!groups.length) return null;
-              return <div className="tg-muscle-group" key={heading}>
-                          <div className="tg-muscle-heading">{i18t(heading)}</div>
-                          <div className="tg-muscle-chips">
-                            {groups.map(m => {
-                    const active = form.muscleGroups.includes(m.id);
-                    return <button key={m.id} type="button" className={`tg-muscle-chip${active ? ' active' : ''}`} onClick={() => toggleMuscleChip(m.id)} aria-pressed={active}>
-                                  {active && <IconCheck size={12} />}
-                                  {i18t(m.label)}
-                                </button>;
-                  })}
-                          </div>
-                        </div>;
-            })}
-                  </div>)}
+              {form.muscleSelections.length > 0 && compactMuscles}
 
               <div className="tr-section-title tg-focus-title">{i18t("⚡ Training Focus")}</div>
               <div className="tg-focus-sub">{i18t("What was the primary purpose of today's gym session?")}</div>
@@ -431,6 +481,7 @@ export function TrainingReportModal({
                   <div className="tg-mh-chips">
                     <span className="tg-chip">{gymFocusLabel(form.focus)}</span>
                     {form.secondaryFocus && form.secondaryFocus !== form.focus && <span className="tg-chip ghost">+ {gymFocusLabel(form.secondaryFocus)}</span>}
+                    {form.muscleSelections.length > 0 && <span className="tg-chip ghost">{i18t('{n} specific muscles', { n: form.muscleSelections.length })}</span>}
                   </div>
                 </div> : form.type && <div className="tr-picked">
                     <span aria-hidden="true">{isPool ? catMeta?.icon ?? '🏊' : typeMeta?.icon}</span>
@@ -590,11 +641,22 @@ export function TrainingReportModal({
                       <span>{i18t("Primary Focus")}</span>
                       <strong>{gymFocusLabel(form.focus)}</strong>
                     </div>
-                    {form.muscleGroups.length > 0 && <div className="tg-sum-cell wide">
-                        <span>{i18t("Muscle Groups")}</span>
-                        <strong>
-                          {form.muscleGroups.map(m => MUSCLE_GROUPS.find(g => g.id === m)?.label ?? m).join(', ')}
-                        </strong>
+                    {form.muscleSelections.length > 0 && <div className="tg-sum-cell wide">
+                        <span>{i18t("Specific muscles")}</span>
+                        <div className="ms-compact-summary in-review">
+                          {specificPrimary.length > 0 && <div className="ms-compact-row">
+                              <span className="ms-compact-role primary"><i aria-hidden="true" />{i18t("Primary")}</span>
+                              <div className="ms-compact-chips">
+                                {specificPrimary.map(s => <span className="ms-compact-chip primary" key={s.id}>{muscleRegionMeta(s.id).commonName}</span>)}
+                              </div>
+                            </div>}
+                          {specificSecondary.length > 0 && <div className="ms-compact-row">
+                              <span className="ms-compact-role secondary"><i aria-hidden="true" />{i18t("Secondary")}</span>
+                              <div className="ms-compact-chips">
+                                {specificSecondary.map(s => <span className="ms-compact-chip secondary" key={s.id}>{muscleRegionMeta(s.id).commonName}</span>)}
+                              </div>
+                            </div>}
+                        </div>
                       </div>}
                     {form.secondaryFocus && form.secondaryFocus !== form.focus && <div className="tg-sum-cell">
                         <span>{i18t("Secondary Focus")}</span>
@@ -692,8 +754,13 @@ export function TrainingReportModal({
           {step !== 'type' ? <button type="button" className="btn btn-ghost" onClick={back}>{i18t("Back")}</button> : <span />}
           {step !== 'review' ? <button type="button" className="btn btn-primary" onClick={next} disabled={nextDisabled}>
               {step === 'category' || step === 'gym' ? i18t('Continue') : i18t('Next')}
-            </button> : <button type="button" className="btn btn-primary" onClick={save}>{i18t("Save report")}</button>}
+            </button> : <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={saving} aria-busy={saving}>{saving ? i18t("Saving…") : i18t("Save report")}</button>}
         </div>
       </div>
+      {studioOpen && <MuscleSelectionStudio
+        initialSelections={form.muscleSelections}
+        onCancel={() => setStudioOpen(false)}
+        onConfirm={confirmMuscles}
+      />}
     </div>;
 }
