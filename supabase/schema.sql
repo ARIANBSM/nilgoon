@@ -109,6 +109,7 @@ create table if not exists public.user_settings (
   unit_distance text not null default 'm' check (unit_distance in ('m', 'yd')),
   ui_rev integer not null default 2,
   motion text not null default 'system' check (motion in ('system', 'reduced')),
+  language text not null default 'en' check (language in ('en', 'fa')),
   updated_at timestamptz not null default now()
 );
 

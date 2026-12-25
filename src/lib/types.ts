@@ -1,4 +1,5 @@
 export type ISODate = string; // YYYY-MM-DD
+export type AppLanguage = 'en' | 'fa';
 export type Stroke = 'Freestyle' | 'Backstroke' | 'Breaststroke' | 'Butterfly' | 'Individual Medley';
 export type Level = 'Club' | 'Regional' | 'National' | 'International' | 'Elite';
 export type SessionType = 'Pool' | 'Gym' | 'Dryland' | 'Competition' | 'Recovery';
@@ -107,6 +108,8 @@ export interface Settings {
   uiRev?: number;
   /** Motion preference; 'reduced' disables decorative animation/transitions. */
   motion?: 'system' | 'reduced';
+  /** Interface language saved on the signed-in account. Undefined = not chosen on the account yet. */
+  language?: AppLanguage;
 }
 
 export interface NilgoonData {

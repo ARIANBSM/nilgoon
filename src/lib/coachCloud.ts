@@ -12,6 +12,7 @@ import type {
 } from './types';
 import { isBodyRegion, isGymFocus, isMuscleGroup } from './gymCategories';
 import type { AlertConfig } from './coachInsights';
+import { t } from './i18n/store';
 import { supabase } from './supabase';
 
 /* ---------------------------------------------------------------------------
@@ -22,7 +23,7 @@ import { supabase } from './supabase';
    --------------------------------------------------------------------------- */
 
 function client() {
-  if (!supabase) throw new Error('Supabase is not configured');
+  if (!supabase) throw new Error(t('Supabase is not configured'));
   return supabase;
 }
 
@@ -340,7 +341,7 @@ export async function createInvitation(
     if (!error) return data as InvitationRow;
     if (!/duplicate|unique/i.test(error.message)) throw new Error(error.message);
   }
-  throw new Error('Could not generate a unique invitation code');
+  throw new Error(t('Could not generate a unique invitation code'));
 }
 
 export async function revokeInvitation(id: string): Promise<void> {
@@ -435,7 +436,7 @@ export async function markAlertReviewed(
     .eq('alert_key', key)
     .maybeSingle();
   if (err2) throw new Error(err2.message);
-  if (!existing) throw new Error('Could not save review');
+  if (!existing) throw new Error(t('Could not save review'));
   return existing as AlertReviewRow;
 }
 

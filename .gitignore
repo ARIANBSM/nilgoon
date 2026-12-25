@@ -52,3 +52,6 @@ scratch
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Local scratch tools / build backups
+.i18n-tools/

@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { t } from './i18n/store';
 import { IconGrid, IconGauge, IconDumbbell, IconList, IconUser, IconBook, IconShield, IconNotebookPen } from '../components/icons';
 
 /**
@@ -20,17 +21,28 @@ export type NavEntry = {
 };
 
 /** Default swimmer navigation — identical for every account. */
+/* Labels are getters so they follow the active language at read time. */
+function entry(key: Route, label: string, short: string, compact: string, icon: NavEntry['icon']): NavEntry {
+  return {
+    key,
+    icon,
+    get label() { return t(label); },
+    get short() { return t(short); },
+    get compact() { return t(compact); },
+  };
+}
+
 export const NAV: NavEntry[] = [
-  { key: 'dashboard', label: 'Dashboard', short: 'Home', compact: 'Home', icon: IconGrid },
-  { key: 'performance', label: 'Performance', short: 'Scores', compact: 'Scores', icon: IconGauge },
-  { key: 'training', label: 'Training', short: 'Load', compact: 'Load', icon: IconDumbbell },
-  { key: 'history', label: 'History', short: 'Log', compact: 'Log', icon: IconList },
-  { key: 'routine', label: 'Daily Routine', short: 'Daily Routine', compact: 'Routine', icon: IconNotebookPen },
-  { key: 'profile', label: 'Profile', short: 'Profile', compact: 'You', icon: IconUser },
-  { key: 'methodology', label: 'Methodology', short: 'Methods', compact: 'Methods', icon: IconBook },
+  entry('dashboard', 'Dashboard', 'Home', 'Home', IconGrid),
+  entry('performance', 'Performance', 'Scores', 'Scores', IconGauge),
+  entry('training', 'Training', 'Load', 'Load', IconDumbbell),
+  entry('history', 'History', 'Log', 'Log', IconList),
+  entry('routine', 'Daily Routine', 'Daily Routine', 'Routine', IconNotebookPen),
+  entry('profile', 'Profile', 'Profile', 'You', IconUser),
+  entry('methodology', 'Methodology', 'Methods', 'Methods', IconBook),
 ];
 
-const ADMIN_ENTRY: NavEntry = { key: 'admin', label: 'Admin console', short: 'Admin', compact: 'Admin', icon: IconShield };
+const ADMIN_ENTRY: NavEntry = entry('admin', 'Admin console', 'Admin', 'Admin', IconShield);
 
 /** Role-based navigation: only active Admins get the read-only admin console. */
 export function navFor(isAdmin: boolean): NavEntry[] {
@@ -39,7 +51,15 @@ export function navFor(isAdmin: boolean): NavEntry[] {
 
 const ROUTES: Route[] = [...NAV.map((n) => n.key), 'connect', 'admin'];
 
-export const TITLES: Record<Route, string> = {
+function titles(map: Record<Route, string>): Record<Route, string> {
+  const out = {} as Record<Route, string>;
+  (Object.keys(map) as Route[]).forEach((k) => {
+    Object.defineProperty(out, k, { enumerable: true, get: () => t(map[k]) });
+  });
+  return out;
+}
+
+export const TITLES: Record<Route, string> = titles({
   dashboard: 'Dashboard',
   performance: 'Performance',
   training: 'Training load',
@@ -49,10 +69,10 @@ export const TITLES: Record<Route, string> = {
   methodology: 'Methodology',
   connect: 'Coach connection',
   admin: 'Admin console',
-};
+});
 
 /** Shorter headings so a phone header never truncates. */
-export const MOBILE_TITLES: Record<Route, string> = {
+export const MOBILE_TITLES: Record<Route, string> = titles({
   dashboard: 'Today',
   performance: 'Scores',
   training: 'Training load',
@@ -62,7 +82,7 @@ export const MOBILE_TITLES: Record<Route, string> = {
   methodology: 'Methods',
   connect: 'Coach',
   admin: 'Admin',
-};
+});
 
 /** Parse the URL hash into a known swimmer-shell route, or null. */
 export function routeFromHash(hash: string): Route | null {

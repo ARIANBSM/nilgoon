@@ -14,6 +14,9 @@ export const DEFAULT_PROFILE: Profile = {
 };
 
 export const DEFAULT_SETTINGS: Settings = { theme: 'dark', unitDistance: 'm', uiRev: 2, motion: 'system' };
+/* Interface language is kept in its own storage key (nilgoon.lang.v1, see lib/i18n/core.ts),
+   so the guest language survives independently and is never lost when records are cleared. */
+export const LANGUAGE_STORAGE_KEY = 'nilgoon.lang.v1';
 
 export const EMPTY_DATA: NilgoonData = {
   schema: 1,

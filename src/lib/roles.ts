@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { t } from './i18n/store';
 
 /* ---------------------------------------------------------------------------
    Account roles & permissions. The database is the source of truth:
@@ -36,7 +37,7 @@ export const ATHLETE_ACCOUNT: MyAccount = {
 };
 
 function client() {
-  if (!supabase) throw new Error('Supabase is not configured');
+  if (!supabase) throw new Error(t('Supabase is not configured'));
   return supabase;
 }
 

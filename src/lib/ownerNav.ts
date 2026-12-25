@@ -8,6 +8,7 @@ import {
   IconPulse,
   IconUser,
 } from '../components/icons';
+import { t } from './i18n/store';
 
 export type OwnerPage = 'overview' | 'users' | 'roles' | 'coaches' | 'admins' | 'audit' | 'settings';
 
@@ -23,16 +24,24 @@ export interface OwnerNavEntry {
 }
 
 export const OWNER_NAV: OwnerNavEntry[] = [
-  { page: 'overview', label: 'System Overview', short: 'Overview', icon: IconGrid },
-  { page: 'users', label: 'User Management', short: 'Users', icon: IconUsers },
-  { page: 'roles', label: 'Role Management', short: 'Roles', icon: IconShield },
-  { page: 'coaches', label: 'Coach Management', short: 'Coaches', icon: IconPulse },
-  { page: 'admins', label: 'Admin Management', short: 'Admins', icon: IconUser },
-  { page: 'audit', label: 'Security & Audit Logs', short: 'Audit', icon: IconNote },
-  { page: 'settings', label: 'Platform Settings', short: 'Settings', icon: IconSettings },
+  { page: 'overview', get label() { return t('System Overview'); }, get short() { return t('Overview'); }, icon: IconGrid },
+  { page: 'users', get label() { return t('User Management'); }, get short() { return t('Users'); }, icon: IconUsers },
+  { page: 'roles', get label() { return t('Role Management'); }, get short() { return t('Roles'); }, icon: IconShield },
+  { page: 'coaches', get label() { return t('Coach Management'); }, get short() { return t('Coaches'); }, icon: IconPulse },
+  { page: 'admins', get label() { return t('Admin Management'); }, get short() { return t('Admins'); }, icon: IconUser },
+  { page: 'audit', get label() { return t('Security & Audit Logs'); }, get short() { return t('Audit'); }, icon: IconNote },
+  { page: 'settings', get label() { return t('Platform Settings'); }, get short() { return t('Settings'); }, icon: IconSettings },
 ];
 
-export const OWNER_TITLES: Record<OwnerPage, string> = {
+function titles(map: Record<OwnerPage, string>): Record<OwnerPage, string> {
+  const out = {} as Record<OwnerPage, string>;
+  (Object.keys(map) as OwnerPage[]).forEach((k) => {
+    Object.defineProperty(out, k, { enumerable: true, get: () => t(map[k]) });
+  });
+  return out;
+}
+
+export const OWNER_TITLES: Record<OwnerPage, string> = titles({
   overview: 'Owner control panel',
   users: 'User management',
   roles: 'Role management',
@@ -40,7 +49,7 @@ export const OWNER_TITLES: Record<OwnerPage, string> = {
   admins: 'Admin management',
   audit: 'Security & audit logs',
   settings: 'Platform settings',
-};
+});
 
 const PAGES: OwnerPage[] = OWNER_NAV.map((n) => n.page);
 

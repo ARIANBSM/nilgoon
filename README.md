@@ -8,8 +8,9 @@ number with a plain-language explanation.
 Live app: **https://arianbsm.github.io/nilgoon/**
 
 NILGOON requires a private account. Check-ins, sessions and profile details sync to a
-Supabase-backed Postgres database and are protected by row-level security. No analytics, ads or
-third-party trackers beyond the Google Fonts stylesheet.
+Supabase-backed Postgres database and are protected by row-level security. Available in English and
+Persian (فارسی, right-to-left with Vazirmatn), with no analytics, ads or third-party trackers
+beyond the Google Fonts stylesheet for the Latin interface fonts (Vazirmatn is bundled locally).
 
 ---
 
@@ -21,6 +22,7 @@ third-party trackers beyond the Google Fonts stylesheet.
 - [Scoring methodology](#scoring-methodology)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
+- [Languages & RTL](#languages--rtl)
 - [Project structure](#project-structure)
 - [Data model & storage](#data-model--storage)
 - [Privacy](#privacy)
@@ -86,6 +88,34 @@ computed personal baselines, CSV exports, JSON backup/restore and a "delete all 
 
 **Methodology**
 The complete formula documentation, in the product, on one page.
+
+---
+
+## Languages & RTL
+
+- **English (default) and فارسی (Persian, RTL)** are switchable live — no reload — from the icon in the top
+  bar (every shell), **Settings → Language** on the signed-in account, or the login screen. Native names
+  are always shown (`English` / `فارسی`); the full selector sits next to the theme toggle in
+  Profile → Preferences, a compact toggle in the Mobile / Coach / Owner shells.
+- **Translation system** — `src/lib/i18n/`: `core.ts` (language metadata, direction, `Intl` number/date
+  formatting, Jalali calendar conversion, Latin-digit convention, localStorage read/write), `store.ts`
+  (reactive language store shared by React and plain modules), `react.tsx` (`useLang`, `useT`, `<T>`,
+  `translateNode`), `en.ts` (empty — English source text is the key) and `fa.ts` (~2,000 Persian strings).
+  Missing Persian keys fall back to the English text; `npm run test:i18n` guards coverage, placeholders
+  and digits.
+- **Persian typography** — Vazirmatn variable font (SIL OFL, `src/assets/fonts/`, bundled locally, three
+  subset `@font-face`s in `src/i18n.css`), larger line-height and relaxed letter-spacing for Persian
+  glyphs. Technical abbreviations (HRV, RHR, RPE, VO2 Max, AU, bpm, CSV, Supabase…) stay Latin with
+  Persian descriptions.
+- **Dates and numbers** — Persian mode shows the Jalali (Shamsi) calendar with Gregorian weekday/month
+  mapping (e.g. `جمعه، 4 دی 1405`), 24-hour clocks and Latin digits throughout; English is unchanged.
+- **RTL layout** — `<html lang="fa-IR" dir="rtl" data-lang="fa">` is applied before the first paint
+  (inline boot script + `main.tsx`), CSS uses logical properties, charts mirror their geometry, and
+  `src/i18n.css` carries the RTL adjustments. English stays LTR and pixel-identical.
+- **Persistence** — `user_settings.language` (`en` | `fa`, Supabase) for signed-in accounts, with a
+  device cache in `localStorage` under `nilgoon.lang.v1` for guests and the next visit. Apply
+  [`supabase/add_language.sql`](supabase/add_language.sql) once in **SQL Editor** to enable account sync
+  (until then the app works and the choice is kept on this device).
 
 ---
 
@@ -211,7 +241,9 @@ coefficients. These are scores — decision aids, not clinical measurements.**
 - **Vite 8** — dev server and production build (~310 kB JS, ~94 kB gzipped)
 - **Hand-written SVG charts** — no chart library, no canvas; lines break on missing days
 - **Supabase** — Auth + Postgres + Row Level Security (`supabase/schema.sql`, `supabase/coach_dashboard.sql`)
-- **localStorage** — legacy `nilgoon.data.v1` store, offered once for explicit import
+- **localStorage** — legacy `nilgoon.data.v1` store, offered once for explicit import; `nilgoon.lang.v1`
+  caches the interface language choice
+- **i18n** — custom framework-free English/Persian layer, Vazirmatn bundled locally, Jalali dates
 - **Plain CSS** with custom properties — light and dark themes, no UI framework
 
 The build is fully static; Supabase is the only backend.
@@ -241,11 +273,12 @@ npm run lint         # oxlint
 ### Running the tests
 
 ```bash
-npm test                              # all four unit suites below (97 tests, cross-platform)
+npm test                              # all five unit suites below (122 tests, cross-platform)
 npm run test:unit                     # 28 pure-logic tests (alerts, summaries, aggregates, CSV, routes, nav)
 npm run test:training                 # 21 tests: six Pool categories, legacy mapping, filters, unchanged load
 npm run test:gym                      # 29 tests: gym categories, body regions, muscle groups, insights
 npm run test:routine                  # 19 tests: 7 default slots, progress, statuses, times, templates
+npm run test:i18n                     # 25 tests: language store, Jalali dates, digits, Persian pack integrity
 npm run build                         # type-check + production build
 python3 scripts/owner_rls_test.py     # 130 live Owner/role/suspension/audit/coach+admin code checks
 python3 scripts/coach_rls_test.py     # 55 live coach-workflow RLS checks
@@ -320,13 +353,17 @@ nilgoon/
 ├── supabase/gym_classification.sql  # Gym body areas, muscles, focus, exercise details + constraints
 ├── supabase/morning_check_lock.sql # 10-minute edit lock on morning_checks (RLS)
 ├── supabase/daily_routine.sql      # routine_days, routine_templates, routine_prefs + RLS
+├── supabase/add_language.sql       # user_settings.language for account-synced English / Persian
 ├── src/lib/workoutCategories.ts    # Pool/Gym/Dryland meta, six swimming categories, legacy mapping
+├── src/lib/i18n/                   # core.ts · store.ts · react.tsx · en.ts · fa.ts (Persian pack)
+├── src/components/LanguageSwitch.tsx · src/i18n.css · src/assets/fonts/ (Vazirmatn + OFL licence)
 ├── src/lib/routine.ts · routineCloud.ts · src/pages/DailyRoutine.tsx · src/routine.css
 ├── COACH_DASHBOARD.md              # coach dashboard technical reference
 ├── OWNER_CONTROL.md                # Owner panel & role model technical reference
 ├── scripts/coach_unit_test.mjs     # pure logic tests (node)
 ├── scripts/training_unit_test.mjs  # training category/load tests (node)
 ├── scripts/routine_unit_test.mjs   # Daily Routine model tests (node)
+├── scripts/i18n_unit_test.mjs      # language store, Jalali dates, Persian pack integrity (node)
 ├── scripts/owner_rls_test.py       # live Owner/role/security checks
 ├── scripts/coach_rls_test.py       # live coach-workflow RLS checks
 ├── scripts/training_rls_test.py    # live training category persistence checks
@@ -370,25 +407,27 @@ Profile         { fullName, birthYear, stroke, level, weeklyHours, sleepNeedHour
 The whole store is versioned (`schema: 1`) and sanitised on load — malformed or partially written
 data is repaired rather than crashing the app. Pure state-update helpers live in `src/lib/storage.ts`
 (shared by the UI and the unit tests); Supabase persistence lives in `src/lib/cloud.ts`.
-`localStorage` keeps only the legacy pre-account records (offered once for import) and the painted
-theme.
+`localStorage` keeps only the legacy pre-account records (offered once for import), the painted
+theme and the interface language cache (`nilgoon.lang.v1`); the chosen language of a signed-in
+account lives in `user_settings.language`.
 
 ---
 
 ## Privacy
 
 - NILGOON requires an account. Morning checks, sessions, profile details and display preferences are stored in your private Supabase database and protected by row-level security, so only your signed-in account can read or change them.
-- No analytics, ads or third-party trackers. The only external asset at runtime is the Google Fonts stylesheet.
+- No analytics, ads or third-party trackers. The Latin interface fonts load from the Google Fonts stylesheet (the only external runtime asset); the Persian font Vazirmatn is bundled with the app.
 - A Morning Check can be edited or deleted within 10 minutes of submitting. **Delete all stored records** in Profile clears every check-in and session through the `wipe_own_records()` function, and **Delete account** removes the auth user and all records.
 - CSV exports (checks, sessions), a full JSON backup and restore are user-initiated. Restoring a backup adds records missing from your account and keeps existing check-ins for dates already saved.
 - The legacy `nilgoon.data.v1` `localStorage` key holds pre-account records offered once for import, plus the last painted theme. Nothing from it is uploaded unless you approve the import.
+- Interface language: a signed-in account keeps its choice in `user_settings.language` (visible only to that account through RLS); before sign-in or for guests, `nilgoon.lang.v1` in `localStorage` remembers the device language so the app opens in it.
 - No API keys, tokens or personal athlete data are committed to this repository. `.gitignore` excludes `.env*`, key material and build output.
 
 ---
 
 ## Accounts & authentication
 
-NILGOON requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the SQL schema, RLS policies, environment variables and deployment steps. Coach + Owner features need two additional migrations — [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) and [`supabase/owner_control.sql`](supabase/owner_control.sql) — plus the one-time Owner bootstrap (see [`OWNER_CONTROL.md`](OWNER_CONTROL.md) §2). Gym classification needs [`supabase/gym_classification.sql`](supabase/gym_classification.sql) (idempotent, applied after `schema.sql` and `training_categories.sql`). Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time, the app shows a clearly-labelled setup screen instead of a fake login.
+NILGOON requires a Supabase-backed account. See [`AUTH_SETUP.md`](AUTH_SETUP.md) for the SQL schema, RLS policies, environment variables and deployment steps. Coach + Owner features need two additional migrations — [`supabase/coach_dashboard.sql`](supabase/coach_dashboard.sql) and [`supabase/owner_control.sql`](supabase/owner_control.sql) — plus the one-time Owner bootstrap (see [`OWNER_CONTROL.md`](OWNER_CONTROL.md) §2). Gym classification needs [`supabase/gym_classification.sql`](supabase/gym_classification.sql) (idempotent, applied after `schema.sql` and `training_categories.sql`). Language preference sync needs [`supabase/add_language.sql`](supabase/add_language.sql) (idempotent; the app works without it, keeping the choice on the device). Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time, the app shows a clearly-labelled setup screen instead of a fake login.
 
 ## Deployment
 

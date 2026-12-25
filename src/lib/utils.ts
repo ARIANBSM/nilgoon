@@ -1,4 +1,6 @@
 import type { ISODate, StatusKey, MorningCheck, TrainingSession, Baseline } from './types';
+import { getLang, t } from './i18n/store';
+import { formatClockText, formatDurationText, formatLongDate, formatRelativeDay, formatShortDate, formatWeekday } from './i18n/core';
 
 export const clamp = (v: number, min = 0, max = 100) => Math.min(max, Math.max(min, v));
 export const round = (v: number, digits = 0) => {
@@ -41,29 +43,25 @@ export function dateRange(endISODate: ISODate, days: number): ISODate[] {
   return out;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
+/* Dates follow the active interface language (English default, Persian when selected). */
 export function fmtShort(iso: ISODate): string {
   const d = parseISO(iso);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return formatShortDate(d.getMonth(), d.getDate(), getLang(), d.getFullYear());
 }
 
 export function fmtLong(iso: ISODate): string {
   const d = parseISO(iso);
-  return `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return formatLongDate(d.getMonth(), d.getDate(), d.getDay(), getLang(), d.getFullYear());
 }
 
 export function fmtWeekday(iso: ISODate): string {
-  return WEEKDAYS[parseISO(iso).getDay()];
+  return formatWeekday(parseISO(iso).getDay(), getLang());
 }
 
 export function relativeDay(iso: ISODate, today = todayISO()): string {
   const diff = daysBetween(iso, today);
-  if (diff === 0) return 'Today';
-  if (diff === 1) return 'Yesterday';
-  if (diff > 1 && diff < 7) return `${diff} days ago`;
-  return fmtShort(iso);
+  const d = parseISO(iso);
+  return formatRelativeDay(diff, d.getMonth(), d.getDate(), getLang(), d.getFullYear());
 }
 
 /* ---------------- sleep ---------------- */
@@ -77,17 +75,11 @@ export function sleepDurationMinutes(sleepTime: string, wakeTime: string): numbe
 }
 
 export function fmtDuration(min: number | null | undefined): string {
-  if (min === null || min === undefined || Number.isNaN(min)) return '—';
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
-  return `${h}h ${String(m).padStart(2, '0')}m`;
+  return formatDurationText(min, getLang());
 }
 
 export function fmtClock(hhmm: string): string {
-  const [h, m] = hhmm.split(':').map(Number);
-  const suffix = h >= 12 ? 'PM' : 'AM';
-  const hh = h % 12 === 0 ? 12 : h % 12;
-  return `${hh}:${String(m).padStart(2, '0')} ${suffix}`;
+  return formatClockText(hhmm, getLang());
 }
 
 /* ---------------- stats ---------------- */
@@ -180,9 +172,9 @@ export function statusFor(score: number | null): StatusKey {
 }
 
 export function statusLabel(score: number | null): string {
-  if (score === null) return 'Insufficient data';
+  if (score === null) return t('Insufficient data');
   const key = statusFor(score);
-  return STATUS_BANDS.find((b) => b.key === key)?.label ?? 'Normal';
+  return t(STATUS_BANDS.find((b) => b.key === key)?.label ?? 'Normal');
 }
 
 export const STATUS_COLOR: Record<StatusKey, string> = {
@@ -233,3 +225,4 @@ export function checkEditMinutesLeft(check: { createdAt?: string | null }, now: 
   if (!Number.isFinite(created)) return 0;
   return Math.max(0, Math.ceil((created + CHECK_EDIT_WINDOW_MS - now) / 60000));
 }
+

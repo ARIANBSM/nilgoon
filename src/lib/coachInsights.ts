@@ -1,6 +1,7 @@
 import type { ISODate, MorningCheck, Profile, Stroke, Level, DailyReport, StatusKey, TrainingSession } from './types';
 import { buildDailyReport } from './scoring';
 import { addDays, clamp, daysBetween, fmtDuration, fmtShort, mean, round, todayISO } from './utils';
+import { t } from './i18n/store';
 
 /* ===========================================================================
    COACH INSIGHTS — pure functions on top of the existing scoring engine.
@@ -54,38 +55,45 @@ export function normalizeAlertConfig(raw: unknown): AlertConfig {
 export const ALERT_RULE_DOCS: { rule: string; label: string; description: string }[] = [
   {
     rule: 'readiness_drop',
-    label: 'Readiness drop',
-    description:
-      'Latest NILGOON Readiness Score is at least “Readiness drop” points below the athlete’s own 28-day baseline mean. Severe (red) when the drop is twice the threshold or the score is under 45.',
+    get label() { return t('Readiness drop'); },
+    get description() {
+      return t('Latest NILGOON Readiness Score is at least “Readiness drop” points below the athlete’s own 28-day baseline mean. Severe (red) when the drop is twice the threshold or the score is under 45.');
+    },
   },
   {
     rule: 'sleep_quality_low',
-    label: 'Sleep quality low',
-    description:
-      'Average sleep quality of the last 3 check-ins is at least “Sleep quality drop” below the prior 28-day average (min. 5 earlier check-ins), or 2 of the last 3 nights were rated 1–2 out of 5.',
+    get label() { return t('Sleep quality low'); },
+    get description() {
+      return t('Average sleep quality of the last 3 check-ins is at least “Sleep quality drop” below the prior 28-day average (min. 5 earlier check-ins), or 2 of the last 3 nights were rated 1–2 out of 5.');
+    },
   },
   {
     rule: 'fatigue_rising',
-    label: 'Fatigue rising',
-    description:
-      'Average fatigue of the last 3 check-ins is at least “Fatigue rise” points above the prior 28-day average (min. 5 earlier check-ins), or the latest rating is 8/10 or higher.',
+    get label() { return t('Fatigue rising'); },
+    get description() {
+      return t('Average fatigue of the last 3 check-ins is at least “Fatigue rise” points above the prior 28-day average (min. 5 earlier check-ins), or the latest rating is 8/10 or higher.');
+    },
   },
   {
     rule: 'stress_rising',
-    label: 'Stress rising',
-    description:
-      'Average stress of the last 3 check-ins is at least “Stress rise” points above the prior 28-day average (min. 5 earlier check-ins), or the latest rating is 8/10 or higher.',
+    get label() { return t('Stress rising'); },
+    get description() {
+      return t('Average stress of the last 3 check-ins is at least “Stress rise” points above the prior 28-day average (min. 5 earlier check-ins), or the latest rating is 8/10 or higher.');
+    },
   },
   {
     rule: 'missing_checkin',
-    label: 'Missing check-in',
-    description:
-      'No Morning Check-in for “Missing days” days or more. Always measured against today (local date).',
+    get label() { return t('Missing check-in'); },
+    get description() {
+      return t('No Morning Check-in for “Missing days” days or more. Always measured against today (local date).');
+    },
   },
   {
     rule: 'low_readiness',
-    label: 'Low readiness',
-    description: 'Latest NILGOON Readiness Score is below 45/100 (the engine’s “prioritise recovery” band).',
+    get label() { return t('Low readiness'); },
+    get description() {
+      return t('Latest NILGOON Readiness Score is below 45/100 (the engine’s “prioritise recovery” band).');
+    },
   },
 ];
 
@@ -110,11 +118,12 @@ export interface CoachAlert {
   severity: Severity;
 }
 
+/* Labels follow the active language at read time (getters). */
 export const HEALTH_META: Record<HealthKey, { label: string; short: string; color: string }> = {
-  good: { label: 'Normal range', short: 'Normal', color: 'var(--good)' },
-  watch: { label: 'Worth monitoring', short: 'Monitor', color: 'var(--moderate)' },
-  attention: { label: 'Needs attention', short: 'Attention', color: 'var(--attention)' },
-  none: { label: 'No check-in today', short: 'No check-in', color: 'var(--muted)' },
+  good: { get label() { return t('Normal range'); }, get short() { return t('Normal'); }, color: 'var(--good)' },
+  watch: { get label() { return t('Worth monitoring'); }, get short() { return t('Monitor'); }, color: 'var(--moderate)' },
+  attention: { get label() { return t('Needs attention'); }, get short() { return t('Attention'); }, color: 'var(--attention)' },
+  none: { get label() { return t('No check-in today'); }, get short() { return t('No check-in'); }, color: 'var(--muted)' },
 };
 
 export function statusToHealth(s: StatusKey): HealthKey {
@@ -199,12 +208,12 @@ export function computeAlerts(args: {
       athleteId,
       athleteName,
       rule,
-      ruleLabel: doc?.label ?? rule,
-      title,
-      metric,
-      previousLabel,
+      ruleLabel: t(doc?.label ?? rule),
+      title: t(title),
+      metric: t(metric),
+      previousLabel: t(previousLabel),
       previousValue,
-      latestLabel,
+      latestLabel: t(latestLabel),
       latestValue,
       detectedOn,
       severity,
@@ -216,12 +225,12 @@ export function computeAlerts(args: {
     push(
       'missing_checkin',
       'watch',
-      'No Morning Check-ins recorded',
-      'Morning Check-in',
-      'Expected',
-      'Daily',
-      'Recorded',
-      'None yet',
+      t('No Morning Check-ins recorded'),
+      t('Morning Check-in'),
+      t('Expected'),
+      t('Daily'),
+      t('Recorded'),
+      t('None yet'),
       today,
     );
   } else {
@@ -230,12 +239,12 @@ export function computeAlerts(args: {
       push(
         'missing_checkin',
         missing >= config.missingDays * 2 ? 'attention' : 'watch',
-        `No check-in for ${missing} day${missing === 1 ? '' : 's'}`,
+        missing === 1 ? t('No check-in for {n} day', { n: missing }) : t('No check-in for {n} days', { n: missing }),
         'Morning Check-in',
         'Last submission',
         fmtShort(latest.date),
         'Days since',
-        `${missing} day${missing === 1 ? '' : 's'}`,
+        missing === 1 ? t('{n} day', { n: missing }) : t('{n} days', { n: missing }),
         today,
       );
     }
@@ -252,9 +261,9 @@ export function computeAlerts(args: {
       push(
         'readiness_drop',
         delta <= -config.readinessDrop * 2 || readiness < 45 ? 'attention' : 'watch',
-        `Readiness ${delta <= -config.readinessDrop * 2 ? 'sharply ' : ''}below personal baseline`,
+        delta <= -config.readinessDrop * 2 ? t('Readiness sharply below personal baseline') : t('Readiness below personal baseline'),
         'Readiness Score',
-        `Personal baseline (${base.n}-day avg)`,
+        t('Personal baseline ({n}-day avg)', { n: base.n }),
         `${round(base.mean, 0)}/100`,
         'Latest',
         `${round(readiness, 0)}/100 (${delta > 0 ? '+' : ''}${delta})`,
@@ -301,7 +310,7 @@ export function computeAlerts(args: {
       triggered = true;
       severity = 'attention';
       prevLabel = 'Recent nights';
-      prevVal = `${recent.length} check-ins`;
+      prevVal = t('{n} check-ins', { n: recent.length });
     }
     if (triggered) {
       push(
@@ -311,8 +320,8 @@ export function computeAlerts(args: {
         'Sleep quality',
         prevLabel,
         prevVal,
-        `Last ${recent.length} check-ins avg`,
-        `${recentQ.toFixed(1)}/5${poorNights ? ` · ${poorNights} poor` : ''}`,
+        t('Last {n} check-ins avg', { n: recent.length }),
+        `${recentQ.toFixed(1)}/5${poorNights ? ` · ${t('{n} poor', { n: poorNights })}` : ''}`,
         latest.date,
       );
     }
@@ -325,7 +334,7 @@ export function computeAlerts(args: {
     let severity: Severity = triggered ? 'attention' : 'watch';
     let prevVal = '—';
     let prevLabel = 'Prior 28-day avg';
-    let detail = `Last ${recent.length} avg ${recentF.toFixed(1)}/10`;
+    let detail = t('Last {n} avg {v}/10', { n: recent.length, v: recentF.toFixed(1) });
     if (prior.length >= 5) {
       const priorF = mean(prior.map((c) => c.fatigue));
       prevVal = `${priorF.toFixed(1)}/10`;
@@ -333,7 +342,7 @@ export function computeAlerts(args: {
       if (rise >= config.fatigueRise) {
         triggered = true;
         if (rise >= config.fatigueRise * 2 || latest.fatigue >= 8) severity = 'attention';
-        detail = `${recentF.toFixed(1)}/10 (+${rise.toFixed(1)}) · latest ${latest.fatigue}/10`;
+        detail = t('{avg}/10 (+{rise}) · latest {latest}/10', { avg: recentF.toFixed(1), rise: rise.toFixed(1), latest: latest.fatigue });
       }
     }
     if (triggered) {
@@ -344,7 +353,7 @@ export function computeAlerts(args: {
         'Fatigue',
         prevLabel,
         prevVal,
-        `Last ${recent.length} check-ins`,
+        t('Last {n} check-ins', { n: recent.length }),
         detail,
         latest.date,
       );
@@ -358,7 +367,7 @@ export function computeAlerts(args: {
     let severity: Severity = triggered ? 'attention' : 'watch';
     let prevVal = '—';
     let prevLabel = 'Prior 28-day avg';
-    let detail = `Last ${recent.length} avg ${recentS.toFixed(1)}/10`;
+    let detail = t('Last {n} avg {v}/10', { n: recent.length, v: recentS.toFixed(1) });
     if (prior.length >= 5) {
       const priorS = mean(prior.map((c) => c.stress));
       prevVal = `${priorS.toFixed(1)}/10`;
@@ -366,7 +375,7 @@ export function computeAlerts(args: {
       if (rise >= config.stressRise) {
         triggered = true;
         if (rise >= config.stressRise * 2 || latest.stress >= 8) severity = 'attention';
-        detail = `${recentS.toFixed(1)}/10 (+${rise.toFixed(1)}) · latest ${latest.stress}/10`;
+        detail = t('{avg}/10 (+{rise}) · latest {latest}/10', { avg: recentS.toFixed(1), rise: rise.toFixed(1), latest: latest.stress });
       }
     }
     if (triggered) {
@@ -377,7 +386,7 @@ export function computeAlerts(args: {
         'Stress',
         prevLabel,
         prevVal,
-        `Last ${recent.length} check-ins`,
+        t('Last {n} check-ins', { n: recent.length }),
         detail,
         latest.date,
       );
@@ -452,7 +461,7 @@ export function buildAthleteSummary(input: AthleteInput, today: ISODate, config:
   const baselineMean = report?.readinessBaseline?.mean ?? null;
   const delta = readiness !== null && baselineMean !== null ? round(readiness - baselineMean, 1) : null;
   const checkedInToday = latest?.date === today;
-  const statusLabel = report?.readiness.confidence === 'insufficient' ? 'Insufficient data' : '';
+  const statusLabel = report?.readiness.confidence === 'insufficient' ? t('Insufficient data') : '';
 
   let health: HealthKey;
   if (!checkedInToday) health = 'none';
@@ -465,12 +474,12 @@ export function buildAthleteSummary(input: AthleteInput, today: ISODate, config:
 
   return {
     id: input.id,
-    name: input.name || 'Swimmer',
-    initials: initials(input.name || 'Swimmer'),
+    name: input.name || t('Swimmer'),
+    initials: initials(input.name || t('Swimmer')),
     connectionId: input.connectionId,
     connectedAt: input.connectedAt ?? null,
     groupId: input.groupId,
-    groupName: input.groupName ?? 'No group',
+    groupName: input.groupName ?? t('No group'),
     profile: input.profile,
     checks,
     sessions: input.sessions,
@@ -791,8 +800,8 @@ export function fmtDateTime(iso: string | null | undefined): string {
 }
 
 export function fmtHoursText(min: number | null | undefined): string {
-  if (min === null || min === undefined) return 'Not recorded';
-  return `${fmtDuration(min)} (${(min / 60).toFixed(1)} h)`;
+  if (min === null || min === undefined) return t('Not recorded');
+  return t('{dur} ({h} h)', { dur: fmtDuration(min), h: (min / 60).toFixed(1) });
 }
 
 export { clamp };

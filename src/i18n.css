@@ -1,0 +1,402 @@
+/* =========================================================================
+   NILGOON — language, Persian typography and RTL layout
+   Loaded after the base stylesheets. Everything here is logical / scoped to
+   the active language, so the English interface stays pixel-for-pixel the same.
+   ========================================================================= */
+
+/* ------------------------------ Vazirmatn ------------------------------- */
+/* Vazirmatn (SIL OFL 1.1 — see assets/fonts/Vazirmatn-OFL-LICENSE.txt) is a
+   variable Persian/Arabic + Latin typeface. Files are bundled locally so the
+   app works offline and never depends on a third-party font CDN for Persian. */
+@font-face {
+  font-family: 'Vazirmatn Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./assets/fonts/vazirmatn-arabic-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0898-08E1, U+08E2-08FF,
+    U+200C-200D, U+2010-2011, U+2041, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Vazirmatn Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./assets/fonts/vazirmatn-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Vazirmatn Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./assets/fonts/vazirmatn-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0,
+    U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Persian mode: Vazirmatn first, Inter/Manrope still cover any glyph it lacks.
+   English mode keeps the original font stack untouched. */
+html[data-lang='fa'] {
+  --font: 'Vazirmatn Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Vazirmatn Variable', 'Manrope', 'Inter', -apple-system, sans-serif;
+}
+
+html[dir='rtl'] body {
+  font-family: var(--font);
+  font-feature-settings: 'ss01' 0;
+}
+
+/* Persian script is connecting and has no true capitals: letter-spacing on
+   Arabic script breaks the joins and uppercase is meaningless. Keep tracking
+   only for Latin runs (brand name, abbreviations), reset it for Persian text. */
+html[dir='rtl'] h1,
+html[dir='rtl'] h2,
+html[dir='rtl'] h3,
+html[dir='rtl'] h4,
+html[dir='rtl'] h5,
+html[dir='rtl'] h6,
+html[dir='rtl'] .page-head h1,
+html[dir='rtl'] .topbar-title,
+html[dir='rtl'] .coach-top-title,
+html[dir='rtl'] .m-appbar-title,
+html[dir='rtl'] .brand-name,
+html[dir='rtl'] .pd-brand-name,
+html[dir='rtl'] .auth-brand-name {
+  letter-spacing: 0;
+}
+
+html[dir='rtl'] .m-appbar-date,
+html[dir='rtl'] .auth-brand-sub,
+html[dir='rtl'] .auth-eyebrow,
+html[dir='rtl'] .eyebrow,
+html[dir='rtl'] .section-title,
+html[dir='rtl'] .pd-section-label,
+html[dir='rtl'] .boot-sub {
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+/* Slightly more line height helps Persian diacritics and descenders breathe. */
+html[dir='rtl'] body,
+html[dir='rtl'] p,
+html[dir='rtl'] li,
+html[dir='rtl'] label,
+html[dir='rtl'] input,
+html[dir='rtl'] textarea,
+html[dir='rtl'] select,
+html[dir='rtl'] button {
+  line-height: 1.65;
+}
+html[dir='rtl'] h1, html[dir='rtl'] h2, html[dir='rtl'] h3 { line-height: 1.4; }
+
+/* Numbers, scores and units remain Latin and should not be mirrored or connected. */
+html[dir='rtl'] .num,
+html[dir='rtl'] .score,
+html[dir='rtl'] .tile-value,
+html[dir='rtl'] .cstat-value,
+html[dir='rtl'] .m-metric-value,
+html[dir='rtl'] code,
+html[dir='rtl'] kbd,
+html[dir='rtl'] .mono,
+html[dir='rtl'] .formula,
+html[dir='rtl'] .pd-code-input,
+html[dir='rtl'] .cc-code,
+html[dir='rtl'] .dr-time-preview strong,
+html[dir='rtl'] time,
+html[dir='rtl'] .tabular {
+  font-family: 'Inter', ui-monospace, 'SF Mono', Menlo, monospace;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[dir='rtl'] .formula { text-align: right; }
+
+/* Emails, URLs and code-like inputs stay left-to-right inside an RTL page. */
+html[dir='rtl'] input[type='email'],
+html[dir='rtl'] input[type='url'],
+html[dir='rtl'] input[type='password'],
+html[dir='rtl'] input[type='number'],
+html[dir='rtl'] input[type='date'],
+html[dir='rtl'] input[type='time'],
+html[dir='rtl'] input[type='search'],
+html[dir='rtl'] .pd-user-email,
+html[dir='rtl'] .coach-account-email,
+html[dir='rtl'] .dr-time-btn,
+html[dir='rtl'] .num,
+html[dir='rtl'] .ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[dir='rtl'] input[type='email'],
+html[dir='rtl'] input[type='url'],
+html[dir='rtl'] input[type='password'],
+html[dir='rtl'] .pd-user-email,
+html[dir='rtl'] .coach-account-email {
+  text-align: right;
+}
+
+/* Keep Latin technical abbreviations and brand marks readable in Persian text. */
+html[dir='rtl'] .brand-name,
+html[dir='rtl'] .auth-brand-name,
+html[dir='rtl'] .pd-brand-name,
+html[dir='rtl'] .boot-name,
+html[dir='rtl'] [lang='en'] {
+  font-family: 'Manrope', 'Inter', sans-serif;
+  letter-spacing: 0.16em;
+}
+
+/* --------------------------- language switch ---------------------------- */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.lang-switch .lang-option {
+  border-radius: 999px;
+  min-width: 64px;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.lang-switch .lang-option.btn-primary {
+  background: var(--blue-500);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(47, 125, 246, 0.3);
+}
+.lang-switch .lang-option[lang='fa'] { font-family: 'Vazirmatn Variable', 'Inter', sans-serif; }
+
+/* Compact top-bar toggle */
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  padding-inline: 9px;
+}
+.lang-toggle svg { flex-shrink: 0; }
+.lang-toggle span { font-size: 12px; font-weight: 700; line-height: 1; }
+.lang-toggle[title] { cursor: pointer; }
+
+.auth-top-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.auth-lang.btn { height: 34px; padding: 0 10px; border-radius: 999px; }
+
+/* Phones: the app bar already carries three 44px buttons, so the compact
+   language toggle becomes an icon-sized square (the label stays for screen
+   readers through aria-label/title). */
+@media (max-width: 520px) {
+  .m-lang-btn.btn {
+    width: var(--m-tap, 44px);
+    height: var(--m-tap, 44px);
+    padding: 0;
+    border-radius: 13px;
+    justify-content: center;
+    gap: 0;
+  }
+  .m-lang-btn.btn span { display: none; }
+  .m-appbar-actions { gap: 4px; }
+  .auth-lang.btn span { display: none; }
+  .auth-lang.btn { width: 34px; padding: 0; justify-content: center; }
+  .auth-top-link { display: none; }
+}
+
+.t-appbar .lang-toggle { height: 34px; }
+.coach-top-right .lang-toggle { height: 32px; }
+@media (max-width: 380px) {
+  .coach-lang.btn span { display: none; }
+}
+
+/* =========================================================================
+   RTL — logical overrides for physical offsets in the base stylesheets.
+   Selectors mirror the originals so specificity and cascade order match.
+   ========================================================================= */
+
+/* ------------------------------ index.css ------------------------------- */
+html[dir='rtl'] .sidebar {
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+html[dir='rtl'] .nav-item { text-align: right; }
+html[dir='rtl'] .nav-badge { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .topbar-actions { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .page-head-actions { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .card-head .spacer,
+html[dir='rtl'] .modal-foot .spacer,
+html[dir='rtl'] .step-dots { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .table th { text-align: right; }
+html[dir='rtl'] .explain {
+  border-left: none;
+  border-right: 2.5px solid var(--blue-300);
+}
+html[dir='rtl'] .insight-list { padding-left: 0; padding-right: 18px; }
+html[dir='rtl'] .hero::after { inset: auto auto -140px -80px; }
+html[dir='rtl'] .tr-type { text-align: right; }
+html[dir='rtl'] .tr-cat { text-align: right; }
+html[dir='rtl'] .card-toggle { text-align: right; }
+html[dir='rtl'] .tg-region,
+html[dir='rtl'] .tg-focus { text-align: right; }
+html[dir='rtl'] .tr-type:last-child:nth-child(odd) .tr-type-desc { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .tr-type-grid-3 .tr-type:last-child:nth-child(odd) .tr-type-desc { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .tg-radio { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .cmdk-item { text-align: right; }
+html[dir='rtl'] kbd { margin-right: 0; margin-left: 3px; }
+html[dir='rtl'] .search-trigger kbd { margin-left: 0; margin-right: 6px; }
+html[dir='rtl'] .skip-link { left: auto; right: 12px; }
+html[dir='rtl'] .to-top { right: auto; left: 20px; }
+html[dir='rtl'] .toast-stack { right: 20px; left: auto; }
+html[dir='rtl'] .auth-pw input { padding-right: 13px !important; padding-left: 58px !important; }
+html[dir='rtl'] .auth-eye { right: auto; left: 6px; }
+html[dir='rtl'] .auth-steps { padding-left: 0; padding-right: 20px; }
+html[dir='rtl'] .auth-hero { text-align: right; }
+html[dir='rtl'] .tg-sum-ex-meta { text-align: left; }
+html[dir='rtl'] .tg-dist-val { text-align: left; }
+html[dir='rtl'] .tg-muscle-tag b { margin-left: 0; margin-right: 3px; }
+html[dir='rtl'] .tile-value .unit { margin-left: 0; margin-right: 2px; }
+html[dir='rtl'] .auth-card { justify-self: start; }
+
+@media (max-width: 900px) {
+  html[dir='rtl'] .sidebar { border-right: none; border-left: none; }
+}
+
+/* ------------------------------ mobile.css ------------------------------ */
+html[dir='rtl'] .t-rail {
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+html[dir='rtl'] .t-rail-item.active::before {
+  left: auto;
+  right: -8px;
+  border-radius: 3px 0 0 3px;
+}
+html[dir='rtl'] .t-rail-dot { right: auto; left: calc(50% - 16px); }
+html[dir='rtl'] .m-tab-dot { right: auto; left: calc(50% - 20px); }
+html[dir='rtl'] .m-hero-cta { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .m-metric-value small { margin-left: 0; margin-right: 3px; }
+html[dir='rtl'] .m-hero::after { inset: auto auto -60px -30%; }
+
+/* Mobile panels drawer slides in from the start edge (left in RTL). */
+html[dir='rtl'] .pd-drawer {
+  right: auto;
+  left: 0;
+  border-left: none;
+  border-right: 1px solid color-mix(in srgb, var(--cyan-400) 28%, var(--border));
+  border-radius: 0 24px 24px 0;
+  background:
+    radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--violet-400) 20%, transparent), transparent 55%),
+    radial-gradient(110% 50% at 100% 100%, color-mix(in srgb, var(--cyan-400) 13%, transparent), transparent 58%),
+    linear-gradient(180deg, color-mix(in srgb, var(--blue-700) 18%, var(--surface)), var(--surface) 46%);
+  box-shadow: 28px 0 80px rgba(2, 8, 23, 0.6);
+  transform: translateX(-104%);
+}
+html[dir='rtl'] .pd-root.open .pd-drawer { transform: none; }
+html[dir='rtl'] .pd-item { text-align: right; }
+html[dir='rtl'] .pd-item { --pd-tx: -16px; }
+html[dir='rtl'] .pd-root.open .pd-item { transform: none; }
+html[dir='rtl'] .pd-sub-content {
+  margin-left: 0;
+  margin-right: 12px;
+  padding: 8px 10px 4px 0;
+  border-left: none;
+  border-right: 1px dashed color-mix(in srgb, var(--cyan-400) 32%, var(--border));
+}
+html[dir='rtl'] .pd-subitem { text-align: right; }
+html[dir='rtl'] .m-body .table td { text-align: left; }
+
+/* ------------------------------ coach.css ------------------------------- */
+html[dir='rtl'] .coach-side {
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+html[dir='rtl'] .coach-side-close { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .coach-nav-item { text-align: right; }
+html[dir='rtl'] .coach-nav-badge { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .coach-side-btn svg:last-child { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .coach-top-right { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .c-head-right,
+html[dir='rtl'] .c-section-right,
+html[dir='rtl'] .c-panel-head .spacer,
+html[dir='rtl'] .cstat-icon,
+html[dir='rtl'] .swimmer-card-foot .open,
+html[dir='rtl'] .c-chart-head .spacer,
+html[dir='rtl'] .profile-head-right,
+html[dir='rtl'] .note-card .actions { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .cstat { text-align: right; }
+html[dir='rtl'] .swimmer-card { text-align: right; }
+html[dir='rtl'] .swimmer-card::before { inset: 0 0 0 auto; }
+html[dir='rtl'] .cstat-value .unit { margin-left: 0; margin-right: 2px; }
+html[dir='rtl'] .c-search svg { left: auto; right: 10px; }
+html[dir='rtl'] .c-search input { padding-left: 10px; padding-right: 32px; }
+html[dir='rtl'] .c-select { padding-right: 10px; padding-left: 26px; }
+html[dir='rtl'] .ctable th { text-align: right; }
+html[dir='rtl'] .ctable th .arrow { margin-left: 0; margin-right: 3px; }
+html[dir='rtl'] .ctable td.cell-actions { text-align: left; }
+html[dir='rtl'] .alert-card {
+  border-left: none;
+  border-right: 4px solid var(--ac, var(--moderate));
+}
+html[dir='rtl'] .metric-bar-row .val { text-align: left; }
+html[dir='rtl'] .kv-row .v { text-align: left; }
+html[dir='rtl'] .sb-head { text-align: right; }
+html[dir='rtl'] .sb-head .sc { text-align: left; }
+html[dir='rtl'] .auth-role-option { text-align: right; }
+
+/* Desktop coach sidebar stays in the grid; the off-canvas drawer flips side. */
+@media (max-width: 1023px) {
+  html[dir='rtl'] .coach-side {
+    inset: 0 0 0 auto;
+    transform: translateX(104%);
+  }
+  html[dir='rtl'] .coach-side.open { transform: translateX(0); }
+}
+@media (max-width: 767px) {
+  html[dir='rtl'] .c-head-right { margin-right: 0; }
+  html[dir='rtl'] .ctable.responsive td { text-align: left; }
+  html[dir='rtl'] .ctable.responsive td::before { text-align: right; }
+  html[dir='rtl'] .ctable.responsive td.cell-person { justify-content: flex-end; text-align: right; }
+}
+
+/* ------------------------------ owner.css ------------------------------- */
+html[dir='rtl'] .owner-role-bar .n { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .owner-role-bar .pct { text-align: left; }
+html[dir='rtl'] .owner-switch span { left: auto; right: 3px; }
+html[dir='rtl'] .owner-switch.on span { transform: translateX(-20px); }
+
+/* ----------------------------- routine.css ------------------------------ */
+html[dir='rtl'] .dr-sheet::before { left: auto; right: 14px; }
+html[dir='rtl'] .dr-name-btn { text-align: right; }
+html[dir='rtl'] .dr-tpl-row { text-align: right; }
+html[dir='rtl'] .dr-modal-foot-right { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .dr-time-preview span { margin-left: 0; margin-right: auto; }
+html[dir='rtl'] .dr-add em { margin-left: 0; margin-right: 2px; }
+@media (max-width: 640px) {
+  html[dir='rtl'] .dr-sheet { padding: 14px 22px 12px 12px; }
+  html[dir='rtl'] .dr-sheet::before { left: auto; right: 9px; }
+}
+
+/* Persian input placeholders and buttons use the Persian face too. */
+html[dir='rtl'] input::placeholder,
+html[dir='rtl'] textarea::placeholder {
+  font-family: 'Vazirmatn Variable', 'Inter', sans-serif;
+  opacity: 0.85;
+}
+
+/* Charts that are drawn with SVG text keep their geometry in JS; the tooltip
+   is positioned by script in start/end coordinates already. */
+html[dir='rtl'] .chart-tip { direction: rtl; text-align: right; }
+
+/* Reduced motion is already honoured globally; make sure RTL drawer
+   transitions also collapse. */
+@media (prefers-reduced-motion: reduce) {
+  .pd-drawer, .coach-side { transition: none !important; }
+}

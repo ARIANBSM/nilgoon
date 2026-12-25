@@ -296,6 +296,14 @@ export const IconCrown = (p: P) => (
   </svg>
 );
 
+export const IconLanguage = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3.5 9h17M3.5 15h17" />
+    <path d="M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3z" />
+  </svg>
+);
+
 export const IconLock = (p: P) => (
   <svg {...base(p)}>
     <rect x="4" y="11" width="16" height="10" rx="2.5" />

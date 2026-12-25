@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" dir="ltr" data-theme="dark" data-lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
@@ -22,8 +22,10 @@
     <meta property="og:type" content="website" />
     <title>NILGOON — Swimmer Monitoring</title>
     <script>
-      /* Paint the correct theme before React loads — no flash of wrong colours. */
+      /* Paint the correct theme AND language before React loads — no flash of
+         wrong colours and no flash of the wrong direction. */
       (function () {
+        var html = document.documentElement;
         try {
           var raw = localStorage.getItem('nilgoon.data.v1');
           var t = 'dark';
@@ -31,13 +33,30 @@
             var d = JSON.parse(raw);
             var st = (d && d.settings) || {};
             if (st.uiRev === 2 && st.theme) t = st.theme;
-            if (st.motion === 'reduced') document.documentElement.dataset.motion = 'reduced';
+            if (st.motion === 'reduced') html.dataset.motion = 'reduced';
           }
-          document.documentElement.dataset.theme = t;
+          html.dataset.theme = t;
           var m = document.querySelector('meta[name="theme-color"]');
           if (m) m.setAttribute('content', t === 'dark' ? '#070d19' : '#f7f9fc');
         } catch (e) {
-          document.documentElement.dataset.theme = 'dark';
+          html.dataset.theme = 'dark';
+        }
+        try {
+          var lang = localStorage.getItem('nilgoon.lang.v1') === 'fa' ? 'fa' : 'en';
+          html.dataset.lang = lang;
+          html.lang = lang === 'fa' ? 'fa-IR' : 'en';
+          html.dir = lang === 'fa' ? 'rtl' : 'ltr';
+          if (lang === 'fa') {
+            var boot = document.getElementById('boot');
+            if (boot) {
+              boot.setAttribute('aria-label', 'در حال بارگذاری NILGOON');
+              boot.setAttribute('lang', 'fa-IR');
+            }
+            var sub = document.querySelector('.boot-sub');
+            if (sub) sub.textContent = 'پایش شناگر';
+          }
+        } catch (e2) {
+          html.dir = 'ltr';
         }
       })();
     </script>
@@ -68,6 +87,9 @@
       .boot-mark img { width: 52px; height: 52px; border-radius: 14px; display: block; }
       .boot-name { font-size: 21px; font-weight: 800; letter-spacing: .22em; padding-left: .22em; margin-top: 4px; }
       .boot-sub { font-size: 9.5px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; opacity: .55; }
+      html[data-lang='fa'] #boot { font-family: 'Vazirmatn Variable', 'Vazirmatn', 'Manrope', 'Inter', Tahoma, system-ui, sans-serif; }
+      html[data-lang='fa'] .boot-name { letter-spacing: .18em; padding-left: 0; padding-right: .18em; }
+      html[data-lang='fa'] .boot-sub { font-size: 12.5px; letter-spacing: 0; text-transform: none; opacity: .7; }
       .boot-bar { width: 132px; height: 3px; border-radius: 999px; overflow: hidden; background: rgba(148, 180, 220, .18); margin-top: 10px; }
       .boot-bar i { display: block; height: 100%; width: 42%; border-radius: 999px;
         background: linear-gradient(90deg, #2f7df6, #38bdf8);

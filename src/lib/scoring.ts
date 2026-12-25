@@ -24,6 +24,7 @@ import {
   loadBetween,
   sessionLoad,
 } from './utils';
+import { t } from './i18n/store';
 
 /* =====================================================================
    NILGOON SCORING ENGINE — documented, deterministic, baseline-aware.
@@ -106,26 +107,27 @@ export function sleepScore(entry: MorningCheck, profile: Profile): MetricScore {
     {
       score: durationComponent(entry.sleepDurationMin, profile.sleepNeedHours),
       weight: 0.45,
-      label: 'Duration',
-      source: `${(entry.sleepDurationMin / 60).toFixed(1)} h vs ${profile.sleepNeedHours} h personal need`,
+      label: t('Duration'),
+      source: t('{slept} h vs {need} h personal need', { slept: (entry.sleepDurationMin / 60).toFixed(1), need: profile.sleepNeedHours }),
     },
-    { score: scale5(entry.sleepQuality), weight: 0.35, label: 'Quality', source: `${entry.sleepQuality}/5 self-rated` },
+    { score: scale5(entry.sleepQuality), weight: 0.35, label: t('Quality'), source: t('{q}/5 self-rated', { q: entry.sleepQuality }) },
     {
       score: invert5(entry.sleepDisturbance),
       weight: 0.2,
-      label: 'Continuity',
-      source: `${entry.sleepDisturbance}/5 disturbance`,
+      label: t('Continuity'),
+      source: t('{d}/5 disturbance', { d: entry.sleepDisturbance }),
     },
   ];
   const { value, coverage } = combine(parts);
   return {
     key: 'sleep',
-    label: 'Sleep',
+    label: t('Sleep'),
     value,
     confidence: confidenceFor(coverage),
     components: parts.map(toComponent),
-    formula:
+    formula: t(
       'Sleep = 0.45·duration + 0.35·quality + 0.20·continuity. Duration scores 100 inside 93–115% of personal sleep need, −20 pts per hour below and −12 pts per hour above that band.',
+    ),
   };
 }
 
@@ -133,7 +135,7 @@ const toComponent = (p: Weighted): ScoreComponent => ({
   label: p.label,
   score: p.score === null ? null : round(p.score, 1),
   weight: p.weight,
-  source: p.source,
+  source: t(p.source),
 });
 
 /* ---------------- 2. BASELINE-RELATIVE HEART RATE ---------------- */
@@ -187,25 +189,26 @@ export function fatigueScore(entry: MorningCheck, baseline: Baseline | null): Me
   const s = subjectiveScore(entry.fatigue, baseline);
   return {
     key: 'fatigue',
-    label: 'Fatigue',
+    label: t('Fatigue'),
     value: round(s.score, 1),
     confidence: baseline ? 'full' : 'partial',
     components: [
-      { label: 'Perceived fatigue', score: round(invert10(entry.fatigue), 1), weight: 1, source: `${entry.fatigue}/10` },
+      { label: t('Perceived fatigue'), score: round(invert10(entry.fatigue), 1), weight: 1, source: `${entry.fatigue}/10` },
       ...(baseline
         ? [
             {
-              label: 'Above personal baseline',
+              label: t('Above personal baseline'),
               score: round(-s.penalty, 1),
               weight: 1,
-              source: `${s.z! >= 0 ? '+' : ''}${s.z!.toFixed(1)} SD vs ${baseline.n}-day baseline`,
+              source: t('{z} SD vs {n}-day baseline', { z: `${s.z! >= 0 ? '+' : ''}${s.z!.toFixed(1)}`, n: baseline.n }),
             },
           ]
         : []),
     ],
-    formula:
+    formula: t(
       'Fatigue = (10 − rating)/9 × 100, minus min(25, max(0, z)·8) where z is the deviation from the personal 28-day fatigue baseline.',
-    note: baseline ? undefined : 'No personal fatigue baseline yet — absolute scale only.',
+    ),
+    note: baseline ? undefined : t('No personal fatigue baseline yet — absolute scale only.'),
   };
 }
 
@@ -213,24 +216,24 @@ export function stressScore(entry: MorningCheck, baseline: Baseline | null): Met
   const s = subjectiveScore(entry.stress, baseline);
   return {
     key: 'stress',
-    label: 'Stress',
+    label: t('Stress'),
     value: round(s.score, 1),
     confidence: baseline ? 'full' : 'partial',
     components: [
-      { label: 'Perceived stress', score: round(invert10(entry.stress), 1), weight: 1, source: `${entry.stress}/10` },
+      { label: t('Perceived stress'), score: round(invert10(entry.stress), 1), weight: 1, source: `${entry.stress}/10` },
       ...(baseline
         ? [
             {
-              label: 'Above personal baseline',
+              label: t('Above personal baseline'),
               score: round(-s.penalty, 1),
               weight: 1,
-              source: `${s.z! >= 0 ? '+' : ''}${s.z!.toFixed(1)} SD vs ${baseline.n}-day baseline`,
+              source: t('{z} SD vs {n}-day baseline', { z: `${s.z! >= 0 ? '+' : ''}${s.z!.toFixed(1)}`, n: baseline.n }),
             },
           ]
         : []),
     ],
-    formula: 'Stress = (10 − rating)/9 × 100, minus min(25, max(0, z)·8) against the personal 28-day stress baseline.',
-    note: baseline ? undefined : 'No personal stress baseline yet — absolute scale only.',
+    formula: t('Stress = (10 − rating)/9 × 100, minus min(25, max(0, z)·8) against the personal 28-day stress baseline.'),
+    note: baseline ? undefined : t('No personal stress baseline yet — absolute scale only.'),
   };
 }
 
@@ -246,21 +249,22 @@ export function stressScore(entry: MorningCheck, baseline: Baseline | null): Met
  */
 export function wellnessScore(entry: MorningCheck): MetricScore {
   const parts: Weighted[] = [
-    { score: scale10(entry.wellness), weight: 0.3, label: 'General wellness', source: `${entry.wellness}/10` },
-    { score: scale10(entry.mood), weight: 0.2, label: 'Mood', source: `${entry.mood}/10` },
-    { score: scale10(entry.motivation), weight: 0.2, label: 'Motivation', source: `${entry.motivation}/10` },
-    { score: invert10(entry.soreness), weight: 0.2, label: 'Soreness (inverted)', source: `${entry.soreness}/10` },
-    { score: invert10(entry.fatigue), weight: 0.1, label: 'Fatigue (inverted)', source: `${entry.fatigue}/10` },
+    { score: scale10(entry.wellness), weight: 0.3, label: t('General wellness'), source: `${entry.wellness}/10` },
+    { score: scale10(entry.mood), weight: 0.2, label: t('Mood'), source: `${entry.mood}/10` },
+    { score: scale10(entry.motivation), weight: 0.2, label: t('Motivation'), source: `${entry.motivation}/10` },
+    { score: invert10(entry.soreness), weight: 0.2, label: t('Soreness (inverted)'), source: `${entry.soreness}/10` },
+    { score: invert10(entry.fatigue), weight: 0.1, label: t('Fatigue (inverted)'), source: `${entry.fatigue}/10` },
   ];
   const { value, coverage } = combine(parts);
   return {
     key: 'wellness',
-    label: 'Wellness',
+    label: t('Wellness'),
     value,
     confidence: confidenceFor(coverage),
     components: parts.map(toComponent),
-    formula:
+    formula: t(
       'Wellness = 0.30·general wellness + 0.20·mood + 0.20·motivation + 0.20·inverted soreness + 0.10·inverted fatigue (all items normalised to 0–100).',
+    ),
   };
 }
 
@@ -298,26 +302,26 @@ export function recoveryScore(inp: RecoveryInputs): MetricScore {
   const rhrSampleCount = inp.rhrSampleCount ?? 0;
   const hrvSampleCount = inp.hrvSampleCount ?? 0;
   const parts: Weighted[] = [
-    { score: sleep.value, weight: 0.3, label: 'Sleep', source: 'Sleep score' },
-    { score: invert10(entry.fatigue), weight: 0.2, label: 'Fatigue', source: `${entry.fatigue}/10` },
-    { score: invert10(entry.soreness), weight: 0.15, label: 'Soreness', source: `${entry.soreness}/10` },
+    { score: sleep.value, weight: 0.3, label: t('Sleep'), source: t('Sleep score') },
+    { score: invert10(entry.fatigue), weight: 0.2, label: t('Fatigue'), source: `${entry.fatigue}/10` },
+    { score: invert10(entry.soreness), weight: 0.15, label: t('Soreness'), source: `${entry.soreness}/10` },
   ];
   if (rhrBaseline && entry.rhr) {
     const c = rhrComponent(entry.rhr, rhrBaseline);
     parts.push({
       score: c.score,
       weight: 0.2,
-      label: 'Resting HR',
-      source: `${entry.rhr} bpm, ${c.z >= 0 ? '+' : ''}${c.z.toFixed(1)} SD vs baseline`,
+      label: t('Resting HR'),
+      source: t('{v} bpm, {z} SD vs baseline', { v: entry.rhr, z: `${c.z >= 0 ? '+' : ''}${c.z.toFixed(1)}` }),
     });
   } else {
     parts.push({
       score: null,
       weight: 0.2,
-      label: 'Resting HR',
+      label: t('Resting HR'),
       source: entry.rhr
-        ? `${entry.rhr} bpm — ${rhrSampleCount}/${MIN_BASELINE_SAMPLES} prior readings, not scored yet`
-        : 'Not recorded',
+        ? t('{v} bpm — {have}/{need} prior readings, not scored yet', { v: entry.rhr, have: rhrSampleCount, need: MIN_BASELINE_SAMPLES })
+        : t('Not recorded'),
     });
   }
   if (hrvBaseline && entry.hrv) {
@@ -325,17 +329,17 @@ export function recoveryScore(inp: RecoveryInputs): MetricScore {
     parts.push({
       score: c.score,
       weight: 0.15,
-      label: 'HRV',
-      source: `${entry.hrv} ms, ${c.z >= 0 ? '+' : ''}${c.z.toFixed(1)} SD vs baseline`,
+      label: t('HRV'),
+      source: t('{v} ms, {z} SD vs baseline', { v: entry.hrv, z: `${c.z >= 0 ? '+' : ''}${c.z.toFixed(1)}` }),
     });
   } else {
     parts.push({
       score: null,
       weight: 0.15,
-      label: 'HRV',
+      label: t('HRV'),
       source: entry.hrv
-        ? `${entry.hrv} ms — ${hrvSampleCount}/${MIN_BASELINE_SAMPLES} prior readings, not scored yet`
-        : 'Not measured',
+        ? t('{v} ms — {have}/{need} prior readings, not scored yet', { v: entry.hrv, have: hrvSampleCount, need: MIN_BASELINE_SAMPLES })
+        : t('Not measured'),
     });
   }
 
@@ -349,15 +353,16 @@ export function recoveryScore(inp: RecoveryInputs): MetricScore {
 
   return {
     key: 'recovery',
-    label: 'Recovery',
+    label: t('Recovery'),
     value: adjusted === null ? null : round(adjusted, 1),
     confidence: confidenceFor(coverage),
     components: parts.map(toComponent),
-    formula:
+    formula: t(
       'Recovery = 0.30·sleep + 0.20·fatigue + 0.15·soreness + 0.20·RHR vs baseline + 0.15·HRV vs baseline, renormalised over available inputs, then adjusted for prior-day training load (max −8 pts).',
+    ),
     note:
       modifier < 0
-        ? `Reduced ${round(Math.abs(modifier), 1)} pts for a hard previous training day.`
+        ? t('Reduced {pts} pts for a hard previous training day.', { pts: round(Math.abs(modifier), 1) })
         : undefined,
   };
 }
@@ -382,11 +387,11 @@ export function buildReadiness(a: {
   prevDayLoadRatio: number | null;
 }): MetricScore {
   const parts: Weighted[] = [
-    { score: a.sleep.value, weight: 0.3, label: 'Sleep', source: 'Sleep score', confidence: a.sleep.confidence },
-    { score: a.recovery.value, weight: 0.3, label: 'Recovery', source: 'Recovery score', confidence: a.recovery.confidence },
-    { score: a.fatigue.value, weight: 0.15, label: 'Fatigue', source: 'Fatigue score', confidence: a.fatigue.confidence },
-    { score: a.stress.value, weight: 0.1, label: 'Stress', source: 'Stress score', confidence: a.stress.confidence },
-    { score: a.wellness.value, weight: 0.15, label: 'Wellness', source: 'Wellness score', confidence: a.wellness.confidence },
+    { score: a.sleep.value, weight: 0.3, label: t('Sleep'), source: t('Sleep score'), confidence: a.sleep.confidence },
+    { score: a.recovery.value, weight: 0.3, label: t('Recovery'), source: t('Recovery score'), confidence: a.recovery.confidence },
+    { score: a.fatigue.value, weight: 0.15, label: t('Fatigue'), source: t('Fatigue score'), confidence: a.fatigue.confidence },
+    { score: a.stress.value, weight: 0.1, label: t('Stress'), source: t('Stress score'), confidence: a.stress.confidence },
+    { score: a.wellness.value, weight: 0.15, label: t('Wellness'), source: t('Wellness score'), confidence: a.wellness.confidence },
   ];
   const { value, coverage } = combine(parts);
   const loadModifier = computeLoadFactor(a.prevDayLoadRatio);
@@ -401,15 +406,16 @@ export function buildReadiness(a: {
   const confidence: Confidence = rank(weakest) < rank(selfConf) ? weakest : selfConf;
   return {
     key: 'readiness',
-    label: 'Overall readiness',
+    label: t('Overall readiness'),
     value: adjusted === null ? null : round(adjusted, 1),
     confidence,
     components: parts.map(toComponent),
-    formula:
+    formula: t(
       'Readiness = 0.30·sleep + 0.30·recovery + 0.15·fatigue + 0.10·stress + 0.15·wellness, scaled by clamp(1 − 0.04·(yesterday load ÷ chronic daily load − 1), 0.92, 1).',
+    ),
     note:
       loadModifier < 1
-        ? `Load factor ${loadModifier.toFixed(3)} applied from yesterday's session load.`
+        ? t("Load factor {f} applied from yesterday's session load.", { f: loadModifier.toFixed(3) })
         : undefined,
   };
 }
@@ -462,11 +468,11 @@ export function buildDailyReport(
   if (!entry) {
     const empty: MetricScore = {
       key: 'readiness',
-      label: 'Overall readiness',
+      label: t('Overall readiness'),
       value: null,
       confidence: 'insufficient',
       components: [],
-      formula: 'No Morning Check recorded for this day.',
+      formula: t('No Morning Check recorded for this day.'),
     };
     return {
       date,
@@ -474,7 +480,7 @@ export function buildDailyReport(
       scores: [],
       readiness: empty,
       status: 'none',
-      headlines: ['No Morning Check for this day.'],
+      headlines: [t('No Morning Check for this day.')],
       rhrBaseline,
       hrvBaseline,
       readinessBaseline: null,
@@ -593,50 +599,50 @@ function explain(a: {
 
   const hours = entry.sleepDurationMin / 60;
   out.push(
-    `Slept ${hours.toFixed(1)} h with ${entry.sleepQuality}/5 quality — sleep score ${fmt(a.sleep.value)}.`,
+    t('Slept {hours} h with {quality}/5 quality — sleep score {score}.', { hours: hours.toFixed(1), quality: entry.sleepQuality, score: fmt(a.sleep.value) }),
   );
 
   if (a.rhrBaseline && entry.rhr) {
     const z = (entry.rhr - a.rhrBaseline.mean) / a.rhrBaseline.sd;
     const dir = Math.abs(z) < 0.5 ? 'in line with' : z > 0 ? 'above' : 'below';
     out.push(
-      `Resting HR ${entry.rhr} bpm is ${dir} your ${a.rhrBaseline.n}-day baseline (${round(a.rhrBaseline.mean, 0)} bpm, ${z >= 0 ? '+' : ''}${z.toFixed(1)} SD).`,
+      t('Resting HR {rhr} bpm is {dir} your {n}-day baseline ({mean} bpm, {z} SD).', { rhr: entry.rhr, dir: t(dir), n: a.rhrBaseline.n, mean: round(a.rhrBaseline.mean, 0), z: `${z >= 0 ? '+' : ''}${z.toFixed(1)}` }),
     );
   } else if (entry.rhr) {
     // Never invent a fixed "5" here: report the samples that actually count
     // toward this metric's baseline, which excludes today and null readings.
     const have = a.rhrSampleCount ?? 0;
     out.push(
-      `Resting HR recorded (${entry.rhr} bpm) — ${have}/${MIN_BASELINE_SAMPLES} prior days with a reading, so it is excluded from today's recovery score until the baseline is ready.`,
+      t("Resting HR recorded ({rhr} bpm) — {have}/{need} prior days with a reading, so it is excluded from today's recovery score until the baseline is ready.", { rhr: entry.rhr, have, need: MIN_BASELINE_SAMPLES }),
     );
   }
 
   if (a.hrvBaseline && entry.hrv) {
     const z = (entry.hrv - a.hrvBaseline.mean) / a.hrvBaseline.sd;
     out.push(
-      `HRV ${entry.hrv} ms is ${Math.abs(z) < 0.5 ? 'near' : z > 0 ? 'above' : 'below'} your baseline (${round(a.hrvBaseline.mean, 0)} ms, ${z >= 0 ? '+' : ''}${z.toFixed(1)} SD).`,
+      t('HRV {hrv} ms is {dir} your baseline ({mean} ms, {z} SD).', { hrv: entry.hrv, dir: t(Math.abs(z) < 0.5 ? 'near' : z > 0 ? 'above' : 'below'), mean: round(a.hrvBaseline.mean, 0), z: `${z >= 0 ? '+' : ''}${z.toFixed(1)}` }),
     );
   }
 
   if (entry.fatigue >= 7)
-    out.push(`Fatigue is high (${entry.fatigue}/10) — favour technique or lower-volume work today.`);
-  if (entry.soreness >= 7) out.push(`Muscle soreness is elevated (${entry.soreness}/10).`);
-  if (entry.stress >= 7) out.push(`Stress load is elevated (${entry.stress}/10); sleep and recovery may run behind.`);
+    out.push(t('Fatigue is high ({v}/10) — favour technique or lower-volume work today.', { v: entry.fatigue }));
+  if (entry.soreness >= 7) out.push(t('Muscle soreness is elevated ({v}/10).', { v: entry.soreness }));
+  if (entry.stress >= 7) out.push(t('Stress load is elevated ({v}/10); sleep and recovery may run behind.', { v: entry.stress }));
 
   if (a.loadRatio !== null && a.loadRatio > 1.3)
-    out.push(`Yesterday's training load was ${a.loadRatio.toFixed(1)}× your chronic daily average — residual fatigue is expected.`);
+    out.push(t("Yesterday's training load was {r}× your chronic daily average — residual fatigue is expected.", { r: a.loadRatio.toFixed(1) }));
 
   if (a.acuteChronic !== null && a.acuteChronic > 1.5)
-    out.push(`7-day load is ${a.acuteChronic.toFixed(2)}× the 28-day average (high strain — monitor carefully).`);
+    out.push(t('7-day load is {r}× the 28-day average (high strain — monitor carefully).', { r: a.acuteChronic.toFixed(2) }));
   if (a.acuteChronic !== null && a.acuteChronic < 0.8)
-    out.push(`7-day load is ${a.acuteChronic.toFixed(2)}× the 28-day average (detraining or taper phase).`);
+    out.push(t('7-day load is {r}× the 28-day average (detraining or taper phase).', { r: a.acuteChronic.toFixed(2) }));
 
-  out.push(`Overall readiness ${fmt(a.readiness.value)} — ${a.readiness.value === null ? 'add a fuller check-in to score this day' : readinessVerdict(a.readiness.value)}.`);
+  out.push(t('Overall readiness {score} — {verdict}.', { score: fmt(a.readiness.value), verdict: a.readiness.value === null ? t('add a fuller check-in to score this day') : t(readinessVerdict(a.readiness.value)) }));
   return out;
 }
 
 function fmt(v: number | null) {
-  return v === null ? 'unavailable' : `${round(v, 0)}/100`;
+  return v === null ? t('unavailable') : `${round(v, 0)}/100`;
 }
 
 export function readinessVerdict(v: number): string {

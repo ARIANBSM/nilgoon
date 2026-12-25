@@ -1,4 +1,5 @@
 import type { ISODate } from './types';
+import { t as tr } from './i18n/store';
 
 /* ------------------------------------------------------------------------- */
 /* Daily Routine — pure model & helpers (no React / no network)              */
@@ -96,7 +97,7 @@ export function formatTime(t: string | null | undefined, fmt: TimeFormat = '12h'
     const [h, m] = (t as string).split(':');
     return `${h}:${m}`;
   }
-  return `${p.hour12}:${String(p.minute).padStart(2, '0')} ${p.period}`;
+  return `${p.hour12}:${String(p.minute).padStart(2, '0')} ${tr(p.period)}`;
 }
 
 /** Minutes since midnight; -1 for no/invalid time (sorts last). */

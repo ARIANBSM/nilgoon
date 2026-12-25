@@ -15,6 +15,8 @@ import type {
 } from './types';
 import { isBodyRegion, isGymFocus, isMuscleGroup, normalizeBodyRegions, normalizeMuscles } from './gymCategories';
 import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from './storage';
+import { isLang } from './i18n/core';
+import { t } from './i18n/store';
 import { supabase } from './supabase';
 
 /* ---------------------------------------------------------------------------
@@ -27,7 +29,7 @@ import { supabase } from './supabase';
    --------------------------------------------------------------------------- */
 
 function db() {
-  if (!supabase) throw new Error('Supabase is not configured');
+  if (!supabase) throw new Error(t('Supabase is not configured'));
   return supabase;
 }
 
@@ -107,6 +109,8 @@ type SettingsRow = {
   unit_distance: 'm' | 'yd';
   ui_rev: number;
   motion: 'system' | 'reduced';
+  /** Added by supabase/add_language.sql. Absent/null = the user has not chosen a language on the account yet. */
+  language?: string | null;
 };
 
 /** Load the signed-in user's complete NILGOON dataset. */
@@ -143,6 +147,7 @@ export async function loadCloudData(userId: string, email: string): Promise<Nilg
     unitDistance: settingsRow?.unit_distance ?? 'm',
     uiRev: settingsRow?.ui_rev ?? 2,
     motion: settingsRow?.motion ?? 'system',
+    language: isLang(settingsRow?.language) ? settingsRow.language : undefined,
   };
 
   const checks: MorningCheck[] = ((checksRes.data as CheckRow[] | null) ?? []).map((r) => ({
@@ -220,6 +225,20 @@ export async function saveSettingsRow(userId: string, settings: Settings): Promi
       unit_distance: settings.unitDistance,
       ui_rev: settings.uiRev ?? 2,
       motion: settings.motion ?? 'system',
+      // `language` is written only by saveLanguageRow so a theme change can never reset it.
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id' },
+  );
+  if (error) throw error;
+}
+
+/** Save ONLY the interface language on the account, leaving every other setting untouched. */
+export async function saveLanguageRow(userId: string, language: 'en' | 'fa'): Promise<void> {
+  const { error } = await db().from('user_settings').upsert(
+    {
+      user_id: userId,
+      language,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'user_id' },
@@ -263,7 +282,7 @@ export async function deleteCheckRow(userId: string, id: string): Promise<void> 
     .select('id');
   if (error) throw error;
   // A locked check-in matches zero rows without an error — treat that as a failed delete.
-  if (!data || data.length === 0) throw new Error('The check-in was not deleted (it may be locked)');
+  if (!data || data.length === 0) throw new Error(t('The check-in was not deleted (it may be locked)'));
 }
 
 export async function saveSessionRow(userId: string, session: TrainingSession): Promise<void> {
@@ -293,7 +312,7 @@ export async function deleteSessionRow(userId: string, id: string): Promise<void
     .eq('id', id)
     .select('id');
   if (error) throw error;
-  if (!data || data.length === 0) throw new Error('The session was not deleted');
+  if (!data || data.length === 0) throw new Error(t('The session was not deleted'));
 }
 
 /** Explicit, user-approved import of legacy localStorage records. */

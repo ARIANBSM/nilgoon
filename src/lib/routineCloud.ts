@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { ISODate } from './types';
+import { t } from './i18n/store';
 import {
   cleanName,
   sanitizeActivities,
@@ -18,7 +19,7 @@ import {
    --------------------------------------------------------------------------- */
 
 function db() {
-  if (!supabase) throw new Error('Supabase is not configured');
+  if (!supabase) throw new Error(t('Supabase is not configured'));
   return supabase;
 }
 
@@ -97,9 +98,9 @@ export async function saveRoutineTemplate(
   activities: RoutineActivity[],
 ): Promise<RoutineTemplate> {
   const clean = cleanName(name).slice(0, 60);
-  if (!clean) throw new Error('Give the template a name.');
+  if (!clean) throw new Error(t('Give the template a name.'));
   const tpl = templateActivitiesFrom(activities);
-  if (tpl.length === 0) throw new Error('Name at least one activity before saving a template.');
+  if (tpl.length === 0) throw new Error(t('Name at least one activity before saving a template.'));
   const { data, error } = await db()
     .from('routine_templates')
     .upsert(

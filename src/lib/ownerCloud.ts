@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { AppRole, AccountStatus } from './roles';
+import { t } from './i18n/store';
 
 /* ---------------------------------------------------------------------------
    Owner Control Panel data access. Every call here is an Owner-only RPC
@@ -8,7 +9,7 @@ import type { AppRole, AccountStatus } from './roles';
    --------------------------------------------------------------------------- */
 
 function client() {
-  if (!supabase) throw new Error('Supabase is not configured');
+  if (!supabase) throw new Error(t('Supabase is not configured'));
   return supabase;
 }
 
@@ -254,7 +255,7 @@ export async function ownerCreateCoachCode(label: string, days: number): Promise
   const { data, error } = await client().rpc('owner_create_coach_code', { p_label: label, p_days: days });
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as CoachCodeRow[];
-  if (!rows.length) throw new Error('Could not create the code');
+  if (!rows.length) throw new Error(t('Could not create the code'));
   return rows[0];
 }
 
@@ -278,7 +279,7 @@ export async function ownerCreateAdminCode(label: string, days: number): Promise
   const { data, error } = await client().rpc('owner_create_admin_code', { p_label: label, p_days: days });
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as AdminCodeRow[];
-  if (!rows.length) throw new Error('Could not create the code');
+  if (!rows.length) throw new Error(t('Could not create the code'));
   return rows[0];
 }
 

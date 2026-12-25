@@ -18,6 +18,7 @@ import {
   gymSessionLabel,
   isGymFocus,
 } from './gymCategories';
+import { t } from './i18n/store';
 
 /* ------------------------------------------------------------------------- */
 /* Top-level training types (Screen 1)                                       */
@@ -30,10 +31,11 @@ export interface MainTypeMeta {
   desc: string;
 }
 
+/* Labels and descriptions are getters so they follow the active language at read time. */
 export const MAIN_TYPES: MainTypeMeta[] = [
-  { type: 'Pool', icon: '🏊', label: 'Pool', desc: 'Swimming session' },
-  { type: 'Gym', icon: '🏋️', label: 'Gym', desc: 'Strength work' },
-  { type: 'Dryland', icon: '🤸', label: 'Dryland', desc: 'Conditioning' },
+  { type: 'Pool', icon: '🏊', get label() { return t('Pool'); }, get desc() { return t('Swimming session'); } },
+  { type: 'Gym', icon: '🏋️', get label() { return t('Gym'); }, get desc() { return t('Strength work'); } },
+  { type: 'Dryland', icon: '🤸', get label() { return t('Dryland'); }, get desc() { return t('Conditioning'); } },
 ];
 
 /* ------------------------------------------------------------------------- */
@@ -44,7 +46,7 @@ export interface SwimCategoryMeta {
   id: SwimCategory;
   num: string;
   icon: string;
-  title: SwimCategory;
+  title: string;
   desc: string;
 }
 
@@ -53,47 +55,51 @@ export const SWIM_CATEGORIES: SwimCategoryMeta[] = [
     id: 'Aerobic / Endurance',
     num: '01',
     icon: '🌊',
-    title: 'Aerobic / Endurance',
-    desc: 'Aerobic conditioning and swimming endurance.',
+    get title() { return t('Aerobic / Endurance'); },
+    get desc() { return t('Aerobic conditioning and swimming endurance.'); },
   },
   {
     id: 'Threshold',
     num: '02',
     icon: '🔥',
-    title: 'Threshold',
-    desc: 'Threshold training and sustained high-intensity swimming.',
+    get title() { return t('Threshold'); },
+    get desc() { return t('Threshold training and sustained high-intensity swimming.'); },
   },
   {
     id: 'Sprint / Speed',
     num: '03',
     icon: '⚡',
-    title: 'Sprint / Speed',
-    desc: 'Sprint speed, acceleration, and maximum swimming speed.',
+    get title() { return t('Sprint / Speed'); },
+    get desc() { return t('Sprint speed, acceleration, and maximum swimming speed.'); },
   },
   {
     id: 'Technique / Skills',
     num: '04',
     icon: '🎯',
-    title: 'Technique / Skills',
-    desc: 'Stroke technique, drills, starts, turns, and swimming efficiency.',
+    get title() { return t('Technique / Skills'); },
+    get desc() { return t('Stroke technique, drills, starts, turns, and swimming efficiency.'); },
   },
   {
     id: 'Race Simulation',
     num: '05',
     icon: '🏁',
-    title: 'Race Simulation',
-    desc: 'Race pace, race preparation, and simulated competition sessions.',
+    get title() { return t('Race Simulation'); },
+    get desc() { return t('Race pace, race preparation, and simulated competition sessions.'); },
   },
   {
     id: 'Recovery',
     num: '06',
     icon: '🧘',
-    title: 'Recovery',
-    desc: 'Easy swimming, active recovery, and low-intensity sessions.',
+    get title() { return t('Recovery'); },
+    get desc() { return t('Easy swimming, active recovery, and low-intensity sessions.'); },
   },
 ];
 
 export const UNCATEGORIZED = 'Uncategorized';
+/** Display label for the raw Uncategorized token (never translated in stored data). */
+export function uncategorizedLabel(): string {
+  return t(UNCATEGORIZED);
+}
 
 export function isSwimCategory(v: unknown): v is SwimCategory {
   return typeof v === 'string' && SWIM_CATEGORIES.some((c) => c.id === v);
@@ -150,7 +156,7 @@ export function sessionTypeParts(s: SessionLike): {
       main,
       category,
       uncategorized: category === null,
-      label: `Pool — ${category ?? UNCATEGORIZED}`,
+      label: t('Pool — {category}', { category: category ? t(category) : t(UNCATEGORIZED) }),
     };
   }
   if (main === 'Gym') {
@@ -169,7 +175,7 @@ export function sessionTypeParts(s: SessionLike): {
       },
     };
   }
-  return { main, category: null, uncategorized: false, label: main };
+  return { main, category: null, uncategorized: false, label: t(main) };
 }
 
 /** Compact label used in tables, CSV, command palette and summaries. */
@@ -190,15 +196,15 @@ export interface TrainingFilterOption {
 }
 
 export const TRAINING_FILTER_OPTIONS: TrainingFilterOption[] = [
-  { value: 'all', label: 'All workouts' },
-  { value: 'Pool', label: 'Pool — all swimming' },
-  ...SWIM_CATEGORIES.map((c) => ({ value: `Pool:${c.id}`, label: `Pool — ${c.id}` })),
-  { value: `Pool:${UNCATEGORIZED}`, label: `Pool — ${UNCATEGORIZED}` },
-  { value: 'Gym', label: 'Gym — all gym sessions' },
-  ...BODY_REGIONS.map((b) => ({ value: `Gym:region:${b.id}`, label: `Gym — ${b.title}` })),
-  ...GYM_FOCUSES.map((f) => ({ value: `Gym:focus:${f.id}`, label: `Gym — ${f.title}` })),
-  { value: 'Gym:unclassified', label: `Gym — ${GYM_UNCLASSIFIED}` },
-  { value: 'Dryland', label: 'Dryland' },
+  { value: 'all', get label() { return t('All workouts'); } },
+  { value: 'Pool', get label() { return t('Pool — all swimming'); } },
+  ...SWIM_CATEGORIES.map((c) => ({ value: `Pool:${c.id}`, get label() { return t('Pool — {category}', { category: t(c.id) }); } })),
+  { value: `Pool:${UNCATEGORIZED}`, get label() { return t('Pool — {category}', { category: t(UNCATEGORIZED) }); } },
+  { value: 'Gym', get label() { return t('Gym — all gym sessions'); } },
+  ...BODY_REGIONS.map((b) => ({ value: `Gym:region:${b.id}`, get label() { return t('Gym — {value}', { value: t(b.title) }); } })),
+  ...GYM_FOCUSES.map((f) => ({ value: `Gym:focus:${f.id}`, get label() { return t('Gym — {value}', { value: t(f.title) }); } })),
+  { value: 'Gym:unclassified', get label() { return t('Gym — {value}', { value: t(GYM_UNCLASSIFIED) }); } },
+  { value: 'Dryland', get label() { return t('Dryland'); } },
 ];
 
 export function matchesTrainingFilter(s: SessionLike, filter: string): boolean {

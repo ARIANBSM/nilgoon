@@ -5,6 +5,7 @@ import type {
   GymMuscleGroup,
   TrainingSession,
 } from './types';
+import { t } from './i18n/store';
 
 /* ------------------------------------------------------------------------- */
 /* Gym classification metadata (NILGOON original)                            */
@@ -17,11 +18,12 @@ export interface BodyRegionMeta {
   desc: string;
 }
 
+/* Labels and descriptions are getters so they follow the active language at read time. */
 export const BODY_REGIONS: BodyRegionMeta[] = [
-  { id: 'upper_body', icon: '💪', title: 'Upper Body', desc: 'Chest, back, shoulders, and arms.' },
-  { id: 'lower_body', icon: '🦵', title: 'Lower Body', desc: 'Quadriceps, hamstrings, glutes, and calves.' },
-  { id: 'core', icon: '🎯', title: 'Core', desc: 'Abdominal muscles, obliques, and trunk stability.' },
-  { id: 'full_body', icon: '🏋️', title: 'Full Body', desc: 'Training involving the entire body.' },
+  { id: 'upper_body', icon: '💪', get title() { return t('Upper Body'); }, get desc() { return t('Chest, back, shoulders, and arms.'); } },
+  { id: 'lower_body', icon: '🦵', get title() { return t('Lower Body'); }, get desc() { return t('Quadriceps, hamstrings, glutes, and calves.'); } },
+  { id: 'core', icon: '🎯', get title() { return t('Core'); }, get desc() { return t('Abdominal muscles, obliques, and trunk stability.'); } },
+  { id: 'full_body', icon: '🏋️', get title() { return t('Full Body'); }, get desc() { return t('Training involving the entire body.'); } },
 ];
 
 export type MuscleRegion = 'upper' | 'lower' | 'core';
@@ -34,19 +36,19 @@ export interface MuscleGroupMeta {
 }
 
 export const MUSCLE_GROUPS: MuscleGroupMeta[] = [
-  { id: 'chest', label: 'Chest', region: 'upper', heading: 'Upper Body' },
-  { id: 'back', label: 'Back', region: 'upper', heading: 'Upper Body' },
-  { id: 'shoulders', label: 'Shoulders', region: 'upper', heading: 'Upper Body' },
-  { id: 'biceps', label: 'Biceps', region: 'upper', heading: 'Upper Body' },
-  { id: 'triceps', label: 'Triceps', region: 'upper', heading: 'Upper Body' },
-  { id: 'forearms', label: 'Forearms', region: 'upper', heading: 'Upper Body' },
-  { id: 'quadriceps', label: 'Quadriceps', region: 'lower', heading: 'Lower Body' },
-  { id: 'hamstrings', label: 'Hamstrings', region: 'lower', heading: 'Lower Body' },
-  { id: 'glutes', label: 'Glutes', region: 'lower', heading: 'Lower Body' },
-  { id: 'calves', label: 'Calves', region: 'lower', heading: 'Lower Body' },
-  { id: 'abs', label: 'Abs', region: 'core', heading: 'Core' },
-  { id: 'obliques', label: 'Obliques', region: 'core', heading: 'Core' },
-  { id: 'lower_back', label: 'Lower Back', region: 'core', heading: 'Core' },
+  { id: 'chest', get label() { return t('Chest'); }, region: 'upper', get heading() { return t('Upper Body'); } },
+  { id: 'back', get label() { return t('Back'); }, region: 'upper', get heading() { return t('Upper Body'); } },
+  { id: 'shoulders', get label() { return t('Shoulders'); }, region: 'upper', get heading() { return t('Upper Body'); } },
+  { id: 'biceps', get label() { return t('Biceps'); }, region: 'upper', get heading() { return t('Upper Body'); } },
+  { id: 'triceps', get label() { return t('Triceps'); }, region: 'upper', get heading() { return t('Upper Body'); } },
+  { id: 'forearms', get label() { return t('Forearms'); }, region: 'upper', get heading() { return t('Upper Body'); } },
+  { id: 'quadriceps', get label() { return t('Quadriceps'); }, region: 'lower', get heading() { return t('Lower Body'); } },
+  { id: 'hamstrings', get label() { return t('Hamstrings'); }, region: 'lower', get heading() { return t('Lower Body'); } },
+  { id: 'glutes', get label() { return t('Glutes'); }, region: 'lower', get heading() { return t('Lower Body'); } },
+  { id: 'calves', get label() { return t('Calves'); }, region: 'lower', get heading() { return t('Lower Body'); } },
+  { id: 'abs', get label() { return t('Abs'); }, region: 'core', get heading() { return t('Core'); } },
+  { id: 'obliques', get label() { return t('Obliques'); }, region: 'core', get heading() { return t('Core'); } },
+  { id: 'lower_back', get label() { return t('Lower Back'); }, region: 'core', get heading() { return t('Core'); } },
 ];
 
 export interface GymFocusMeta {
@@ -60,38 +62,38 @@ export const GYM_FOCUSES: GymFocusMeta[] = [
   {
     id: 'explosive_power',
     icon: '⚡️',
-    title: 'Explosive / Power',
-    desc: 'Explosive strength and power-oriented training.',
+    get title() { return t('Explosive / Power'); },
+    get desc() { return t('Explosive strength and power-oriented training.'); },
   },
   {
     id: 'strength',
     icon: '🏋️',
-    title: 'Strength',
-    desc: 'Focused on developing muscular strength.',
+    get title() { return t('Strength'); },
+    get desc() { return t('Focused on developing muscular strength.'); },
   },
   {
     id: 'hypertrophy',
     icon: '💪',
-    title: 'Hypertrophy',
-    desc: 'Resistance training focused on muscle growth.',
+    get title() { return t('Hypertrophy'); },
+    get desc() { return t('Resistance training focused on muscle growth.'); },
   },
   {
     id: 'muscular_endurance',
     icon: '🔁',
-    title: 'Muscular Endurance',
-    desc: 'Training focused on muscular endurance.',
+    get title() { return t('Muscular Endurance'); },
+    get desc() { return t('Training focused on muscular endurance.'); },
   },
   {
     id: 'circuit_conditioning',
     icon: '🔥',
-    title: 'Circuit / Conditioning',
-    desc: 'Circuit-based or general physical conditioning.',
+    get title() { return t('Circuit / Conditioning'); },
+    get desc() { return t('Circuit-based or general physical conditioning.'); },
   },
   {
     id: 'general_standard',
     icon: '🎯',
-    title: 'General / Standard',
-    desc: 'Regular gym training without one specific primary focus.',
+    get title() { return t('General / Standard'); },
+    get desc() { return t('Regular gym training without one specific primary focus.'); },
   },
 ];
 
@@ -189,15 +191,15 @@ export function toggleMuscle(
 
 export function bodyRegionsLabel(regions: GymBodyRegion[] | null | undefined): string {
   const norm = normalizeBodyRegions(regions ?? []);
-  return norm.map((r) => bodyRegionMeta(r).title).join(' + ');
+  return norm.map((r) => t(bodyRegionMeta(r).title)).join(' + ');
 }
 
 export function muscleGroupsLabel(muscles: GymMuscleGroup[] | null | undefined): string {
-  return (muscles ?? []).filter(isMuscleGroup).map((m) => muscleMeta(m).label).join(', ');
+  return (muscles ?? []).filter(isMuscleGroup).map((m) => t(muscleMeta(m).label)).join(', ');
 }
 
 export function gymFocusLabel(focus: GymFocus | null | undefined): string {
-  return isGymFocus(focus) ? gymFocusMeta(focus).title : UNCLASSIFIED;
+  return isGymFocus(focus) ? t(gymFocusMeta(focus).title) : t(UNCLASSIFIED);
 }
 
 type GymLike = Pick<TrainingSession, 'type'> & {
@@ -222,9 +224,9 @@ export function isGymClassified(s: GymLike): boolean {
 export function gymSessionLabel(s: GymLike): string {
   if (s.type !== 'Gym') return s.type;
   const regions = bodyRegionsLabel(s.bodyRegions ?? []);
-  const focus = isGymFocus(s.trainingFocus) ? gymFocusMeta(s.trainingFocus).title : UNCLASSIFIED;
-  if (!isGymClassified(s)) return `Gym — ${UNCLASSIFIED}`;
-  return regions ? `Gym — ${regions} — ${focus}` : `Gym — ${focus}`;
+  const focus = isGymFocus(s.trainingFocus) ? t(gymFocusMeta(s.trainingFocus).title) : t(UNCLASSIFIED);
+  if (!isGymClassified(s)) return t('Gym — {value}', { value: t(UNCLASSIFIED) });
+  return regions ? t('Gym — {regions} — {focus}', { regions, focus }) : t('Gym — {focus}', { focus });
 }
 
 /* ------------------------------------------------------------------------- */
@@ -319,7 +321,7 @@ export function gymStats(sessions: TrainingSession[]): GymStats {
     const minutes = hit.reduce((a, s) => a + (s.durationMin || 0), 0);
     return {
       key: b.id,
-      label: b.title,
+      label: t(b.title),
       sessions: hit.length,
       share: count ? hit.length / count : 0,
       minutes,
@@ -332,7 +334,7 @@ export function gymStats(sessions: TrainingSession[]): GymStats {
       const minutes = hit.reduce((a, s) => a + (s.durationMin || 0), 0);
       return {
         key: f.id,
-        label: f.title,
+        label: t(f.title),
         sessions: hit.length,
         share: count ? hit.length / count : 0,
         minutes,
@@ -340,7 +342,7 @@ export function gymStats(sessions: TrainingSession[]): GymStats {
     }),
     {
       key: 'unclassified',
-      label: UNCLASSIFIED,
+      label: t(UNCLASSIFIED),
       sessions: unclassified,
       share: count ? unclassified / count : 0,
       minutes: gym.filter((s) => !isGymClassified(s)).reduce((a, s) => a + (s.durationMin || 0), 0),
@@ -351,7 +353,7 @@ export function gymStats(sessions: TrainingSession[]): GymStats {
     const hit = classifiedSessions.filter((s) => (s.muscleGroups ?? []).includes(m.id));
     return {
       key: m.id,
-      label: m.label,
+      label: t(m.label),
       sessions: hit.length,
       share: count ? hit.length / count : 0,
       minutes: hit.reduce((a, s) => a + (s.durationMin || 0), 0),

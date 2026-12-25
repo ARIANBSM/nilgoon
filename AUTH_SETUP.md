@@ -20,7 +20,7 @@ In **SQL Editor → New query**, paste and run the contents of [`supabase/schema
 - `profiles` — one row per user (id = `auth.users.id`), auto-created on signup by a trigger
 - `morning_checks` — private check-ins, `unique(user_id, date)`
 - `training_sessions` — private training reports
-- `user_settings` — theme / motion / unit preferences
+- `user_settings` — theme / motion / unit preferences (and `language` once `add_language.sql` is run)
 - **Row Level Security** on every table: `auth.uid() = user_id` (or `id` for profiles) for select/insert/update/delete
 - `delete_own_account()` RPC — lets a signed-in user delete their own auth user; cascades to all their rows
 
@@ -36,6 +36,11 @@ Run [`supabase/training_categories.sql`](supabase/training_categories.sql) (Pool
 [`supabase/morning_check_lock.sql`](supabase/morning_check_lock.sql) (10-minute Morning Check edit lock) and
 [`supabase/wipe_records.sql`](supabase/wipe_records.sql) (`wipe_own_records()` RPC, so **Delete all
 stored records** can clear locked check-ins too).
+
+Run [`supabase/add_language.sql`](supabase/add_language.sql) to add `user_settings.language`
+(`en` | `fa`, default `en`) so the chosen interface language follows a signed-in account across
+devices. It is idempotent; without it the app still switches language and keeps the choice in
+browser `localStorage` only.
 
 Optionally run [`supabase/coach_access_codes.sql`](supabase/coach_access_codes.sql) and
 [`supabase/admin_access_codes.sql`](supabase/admin_access_codes.sql) (Owner-issued single-use coach / admin

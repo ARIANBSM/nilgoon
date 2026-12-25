@@ -1,6 +1,9 @@
 import type { MorningCheck } from './types';
 import { download, stamp } from './export';
 import { round } from './utils';
+import { t } from './i18n/store';
+import { localeFor } from './i18n/core';
+import { getLang } from './i18n/store';
 
 /* ---------------------------------------------------------------------------
    Exports & printable reports for the coach dashboard.
@@ -32,9 +35,9 @@ export interface ExportMeta {
 export function buildCsv(meta: ExportMeta, header: string[], rows: (string | number | null | undefined)[][]): string {
   const lines = [
     `# ${meta.title} — NILGOON coach export`,
-    `# Period: ${meta.period}`,
-    `# Coverage: ${meta.coverage}`,
-    `# Exported by: ${meta.generatedFor} on ${new Date().toISOString()}`,
+    `# ${t('Period')}: ${meta.period}`,
+    `# ${t('Coverage')}: ${meta.coverage}`,
+    `# ${t('Exported by')}: ${meta.generatedFor} ${t('on')} ${new Date().toISOString()}`,
     header.map(csvCell).join(','),
     ...rows.map((r) => r.map(csvCell).join(',')),
   ];
@@ -60,18 +63,18 @@ export type CheckMetricKey =
   | 'notes';
 
 export const CHECK_METRIC_LABELS: { key: CheckMetricKey; label: string }[] = [
-  { key: 'readiness', label: 'Readiness score' },
-  { key: 'sleepHours', label: 'Sleep duration' },
-  { key: 'sleepQuality', label: 'Sleep quality' },
-  { key: 'fatigue', label: 'Fatigue' },
-  { key: 'stress', label: 'Stress' },
-  { key: 'soreness', label: 'Soreness' },
-  { key: 'mood', label: 'Mood' },
-  { key: 'motivation', label: 'Motivation' },
-  { key: 'wellness', label: 'Wellness' },
-  { key: 'rhr', label: 'Resting HR' },
-  { key: 'hrv', label: 'HRV' },
-  { key: 'notes', label: 'Athlete note' },
+  { key: 'readiness', get label() { return t('Readiness score'); } },
+  { key: 'sleepHours', get label() { return t('Sleep duration'); } },
+  { key: 'sleepQuality', get label() { return t('Sleep quality'); } },
+  { key: 'fatigue', get label() { return t('Fatigue'); } },
+  { key: 'stress', get label() { return t('Stress'); } },
+  { key: 'soreness', get label() { return t('Soreness'); } },
+  { key: 'mood', get label() { return t('Mood'); } },
+  { key: 'motivation', get label() { return t('Motivation'); } },
+  { key: 'wellness', get label() { return t('Wellness'); } },
+  { key: 'rhr', get label() { return t('Resting HR'); } },
+  { key: 'hrv', get label() { return t('HRV'); } },
+  { key: 'notes', get label() { return t('Athlete note'); } },
 ];
 
 const METRIC_HEADER: Record<CheckMetricKey, string> = {
@@ -152,7 +155,7 @@ export function buildSwimmerChecksCsv(args: {
             c.sleepTime,
             c.wakeTime,
             c.sleepDisturbance,
-            c.rhr === null && c.hrv === null ? 'rhr/hrv not recorded' : 'rhr/hrv recorded',
+            c.rhr === null && c.hrv === null ? t('rhr/hrv not recorded') : t('rhr/hrv recorded'),
           ]
         : []),
     ]);
@@ -197,7 +200,7 @@ export function buildTeamCsv(
       r.status,
       r.lastCheck,
       r.daysSince,
-      r.checkedToday ? 'yes' : 'no',
+      r.checkedToday ? t('yes') : t('no'),
     ]),
   );
 }
@@ -207,6 +210,7 @@ export function buildTeamCsv(
 const PRINT_CSS = `
   *{box-sizing:border-box}
   body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#16223a;margin:28px;font-size:12px;line-height:1.45}
+  html[dir='rtl'] body{font-family:'Vazirmatn Variable',Tahoma,sans-serif;line-height:1.75}
   h1{font-size:20px;margin:0 0 4px}
   h2{font-size:14px;margin:22px 0 8px;padding-bottom:4px;border-bottom:1.5px solid #2f7df6}
   .meta{color:#5d6d88;font-size:11px;margin-bottom:14px}
@@ -216,7 +220,7 @@ const PRINT_CSS = `
   .kpi .k{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:#5d6d88}
   .kpi .v{font-size:18px;font-weight:700;margin-top:2px}
   table{width:100%;border-collapse:collapse;margin-top:6px;font-size:10.5px}
-  th{text-align:left;text-transform:uppercase;font-size:9px;letter-spacing:.04em;color:#5d6d88;border-bottom:1.5px solid #c9d5e5;padding:5px 5px}
+  th{text-align:start;text-transform:uppercase;font-size:9px;letter-spacing:.04em;color:#5d6d88;border-bottom:1.5px solid #c9d5e5;padding:5px 5px}
   td{padding:5px;border-bottom:1px solid #e6edf6;vertical-align:top}
   tr{page-break-inside:avoid}
   .pill{display:inline-block;padding:1px 6px;border-radius:99px;font-size:9px;font-weight:700;text-transform:uppercase}
@@ -226,7 +230,7 @@ const PRINT_CSS = `
 `;
 
 export function printableMeta(meta: ExportMeta): string {
-  return `<div class="meta"><b>Period:</b> ${esc(meta.period)} &nbsp;·&nbsp; <b>Coverage:</b> ${esc(meta.coverage)}<br/><b>Exported by:</b> ${esc(meta.generatedFor)} &nbsp;·&nbsp; <b>Generated:</b> ${esc(new Date().toLocaleString())}</div>`;
+  return `<div class="meta"><b>${t('Period')}:</b> ${esc(meta.period)} &nbsp;·&nbsp; <b>${t('Coverage')}:</b> ${esc(meta.coverage)}<br/><b>${t('Exported by')}:</b> ${esc(meta.generatedFor)} &nbsp;·&nbsp; <b>${t('Generated')}:</b> ${esc(new Date().toLocaleString(localeFor(getLang())))}</div>`;
 }
 
 export function printHtml(title: string, bodyHtml: string) {
@@ -241,7 +245,7 @@ export function printHtml(title: string, bodyHtml: string) {
   if (!doc) return;
   doc.open();
   doc.write(
-    `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRINT_CSS}</style></head><body>${bodyHtml}<p class="note">NILGOON readiness scores are relative monitoring indicators, not medical diagnoses or a guarantee of training safety. Generated from athlete-submitted Morning Check-ins.</p></body></html>`,
+    `<!doctype html><html lang="${getLang() === 'fa' ? 'fa-IR' : 'en'}" dir="${getLang() === 'fa' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRINT_CSS}</style></head><body>${bodyHtml}<p class="note">${esc(t('NILGOON readiness scores are relative monitoring indicators, not medical diagnoses or a guarantee of training safety. Generated from athlete-submitted Morning Check-ins.'))}</p></body></html>`,
   );
   doc.close();
   let printed = false;

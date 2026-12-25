@@ -1,8 +1,11 @@
+import { useLang } from "../lib/i18n/react";
+import { t as i18t } from "../lib/i18n/store";
 import { useState, type ReactNode } from 'react';
 import type { Route } from '../lib/nav';
 import { MOBILE_TITLES, NAV, type NavEntry } from '../lib/nav';
 import { IconSun, IconMoon, IconSearch, IconMenu } from './icons';
 import { PanelDrawer } from './PanelDrawer';
+import { LanguageSwitch } from './LanguageSwitch';
 import type { MyAccount } from '../lib/roles';
 import teamMark from '../assets/nilgoon-mark.png';
 
@@ -19,7 +22,7 @@ export function MobileShell({
   nav = NAV,
   account,
   email,
-  onOpenPanel,
+  onOpenPanel
 }: {
   route: Route;
   nav?: NavEntry[];
@@ -35,13 +38,13 @@ export function MobileShell({
   email: string;
   onOpenPanel: (path: string) => void;
 }) {
+  useLang();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  return (
-    <div className="app-shell-mobile">
+  return <div className="app-shell-mobile">
       <header className={`m-appbar route-${route}`}>
         <div className="m-appbar-id">
           <div className="m-appbar-mark">
-            <img src={teamMark} alt="NILGOON" />
+            <img src={teamMark} alt={i18t("NILGOON")} />
           </div>
           <div className="m-appbar-titles">
             <div className="m-appbar-title">{MOBILE_TITLES[route]}</div>
@@ -49,20 +52,14 @@ export function MobileShell({
           </div>
         </div>
         <div className="m-appbar-actions">
-          <button className="m-iconbtn" onClick={onOpenSearch} aria-label="Search NILGOON">
+          <LanguageSwitch compact className="m-lang-btn" />
+          <button className="m-iconbtn" onClick={onOpenSearch} aria-label={i18t("Search NILGOON")}>
             <IconSearch size={17} />
           </button>
-          <button className="m-iconbtn" onClick={onToggleTheme} aria-label="Toggle colour theme">
+          <button className="m-iconbtn" onClick={onToggleTheme} aria-label={i18t("Toggle colour theme")}>
             {theme === 'light' ? <IconMoon size={17} /> : <IconSun size={17} />}
           </button>
-          <button
-            type="button"
-            className="m-iconbtn m-menu-btn"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Open panels menu"
-            aria-haspopup="dialog"
-            aria-expanded={drawerOpen}
-          >
+          <button type="button" className="m-iconbtn m-menu-btn" onClick={() => setDrawerOpen(true)} aria-label={i18t("Open panels menu")} aria-haspopup="dialog" aria-expanded={drawerOpen}>
             <IconMenu size={20} />
           </button>
         </div>
@@ -72,35 +69,19 @@ export function MobileShell({
         {children}
       </div>
 
-      <nav className="m-tabbar" aria-label="Primary">
-        {nav.filter((n) => n.key !== 'methodology').map((n) => {
-          const Icon = n.icon;
-          const active = route === n.key;
-          const label = n.key === 'profile' ? 'You' : n.short;
-          return (
-            <button
-              key={n.key}
-              className={`m-tab tab-${n.key} ${active ? 'active' : ''}`}
-              onClick={() => onNavigate(n.key)}
-              aria-current={active ? 'page' : undefined}
-              aria-label={n.label}
-            >
+      <nav className="m-tabbar" aria-label={i18t("Primary")}>
+        {nav.filter(n => n.key !== 'methodology').map(n => {
+        const Icon = n.icon;
+        const active = route === n.key;
+        const label = n.key === 'profile' ? i18t('You') : n.short;
+        return <button key={n.key} className={`m-tab tab-${n.key} ${active ? 'active' : ''}`} onClick={() => onNavigate(n.key)} aria-current={active ? 'page' : undefined} aria-label={n.label}>
               <Icon size={21} />
               <span>{label}</span>
-              {n.key === 'dashboard' && !hasToday && <span className="m-tab-dot" aria-label="Check-in pending" />}
-            </button>
-          );
-        })}
+              {n.key === 'dashboard' && !hasToday && <span className="m-tab-dot" aria-label={i18t("Check-in pending")} />}
+            </button>;
+      })}
       </nav>
 
-      <PanelDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        account={account}
-        email={email}
-        current={route === 'admin' ? 'admin' : route === 'dashboard' ? 'dashboard' : null}
-        onNavigate={onOpenPanel}
-      />
-    </div>
-  );
+      <PanelDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} account={account} email={email} current={route === 'admin' ? 'admin' : route === 'dashboard' ? 'dashboard' : null} onNavigate={onOpenPanel} />
+    </div>;
 }
