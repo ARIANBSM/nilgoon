@@ -1,4 +1,4 @@
-import{K as e,Ut as t,q as n}from"./index-62-qwgzM.js";var r=t(),i=[{title:`1 · What NILGOON computes`,body:`Six scores, all on a 0–100 scale where higher is better:
+import{J as e,gn as t,hn as n,q as r,vn as i}from"./index-DgYQQqY6.js";var a=t(),o=[{title:`1 · What NILGOON computes`,body:`Six scores, all on a 0–100 scale where higher is better:
 · Sleep — duration vs your personal need, quality, continuity
 · Fatigue — inverted perceived fatigue, adjusted for your baseline
 · Stress — inverted perceived stress, adjusted for your baseline
@@ -82,8 +82,8 @@ Limitations, stated plainly:
 · Weights are practitioner-style defaults, not individually validated coefficients
 · Scores are relative indicators — they do not predict performance or injury for an individual
 · HRV is only meaningful with consistent measurement conditions (same device, same time, similar posture)
-· No clinical thresholds are applied; persistent poor scores warrant a conversation with a coach or doctor`}];function a(){return(0,r.jsxs)(r.Fragment,{children:[(0,r.jsx)(`div`,{className:`page-head`,children:(0,r.jsxs)(`div`,{children:[(0,r.jsx)(`h1`,{children:`Methodology`}),(0,r.jsx)(`p`,{children:`Full transparency on every formula NILGOON uses. Nothing is hidden, and nothing is invented per-day.`})]})}),(0,r.jsx)(`div`,{className:`grid`,style:{gap:16},children:i.map(t=>(0,r.jsxs)(e,{children:[(0,r.jsx)(n,{title:t.title}),(0,r.jsx)(`div`,{className:`formula`,children:t.body})]},t.title))}),(0,r.jsxs)(e,{style:{marginTop:16},children:[(0,r.jsx)(n,{title:`Data & privacy`}),(0,r.jsx)(`div`,{className:`formula`,children:`Storage: Supabase Postgres, one row per record, scoped to your account by row-level security
-Local storage: legacy "nilgoon.data.v1" only for the painted theme and pre-account records offered for import
-Transmission: Supabase Auth + REST over HTTPS; no analytics, ads or third-party trackers (Google Fonts stylesheet only)
+· No clinical thresholds are applied; persistent poor scores warrant a conversation with a coach or doctor`}];function s(){return n(),(0,a.jsxs)(a.Fragment,{children:[(0,a.jsx)(`div`,{className:`page-head`,children:(0,a.jsxs)(`div`,{children:[(0,a.jsx)(`h1`,{children:i(`Methodology`)}),(0,a.jsx)(`p`,{children:i(`Full transparency on every formula NILGOON uses. Nothing is hidden, and nothing is invented per-day.`)})]})}),(0,a.jsx)(`div`,{className:`grid`,style:{gap:16},children:o.map(t=>(0,a.jsxs)(r,{children:[(0,a.jsx)(e,{title:i(t.title)}),(0,a.jsx)(`div`,{className:`formula`,children:i(t.body)})]},t.title))}),(0,a.jsxs)(r,{style:{marginTop:16},children:[(0,a.jsx)(e,{title:i(`Data & privacy`)}),(0,a.jsx)(`div`,{className:`formula`,children:i(`Storage: Supabase Postgres, one row per record, scoped to your account by row-level security; your interface language is saved with your account settings
+Local storage: the painted theme and the interface language ("nilgoon.lang.v1") stay on this device; the legacy "nilgoon.data.v1" store holds only pre-account records offered for import
+Transmission: Supabase Auth + REST over HTTPS; no analytics, ads or third-party trackers (Google Fonts stylesheet for the Latin interface fonts; the Persian font Vazirmatn is bundled with the app)
 Export: CSV (checks, sessions) and JSON full backup
-Deletion: per-entry within 10 minutes of submitting, or "Delete all stored records" in Profile`})]})]})}export{a as Methodology};
+Deletion: per-entry within 10 minutes of submitting, or "Delete all stored records" in Profile`)})]})]})}export{s as Methodology};
