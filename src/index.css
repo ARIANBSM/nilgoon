@@ -671,7 +671,10 @@ input[type='range'] {
   padding: 0;
   border: none;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--blue-400) var(--fill, 50%), var(--surface-2) var(--fill, 50%));
+  /* --fill-angle is the gradient direction: 90deg (left → right) for English,
+     270deg (right → left) for Persian, so the blue fill always grows from the
+     same edge as the thumb. Set per slider from the active language. */
+  background: linear-gradient(var(--fill-angle, 90deg), var(--blue-400) var(--fill, 50%), var(--surface-2) var(--fill, 50%));
   cursor: pointer;
 }
 

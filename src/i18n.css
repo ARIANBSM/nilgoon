@@ -384,6 +384,14 @@ html[dir='rtl'] .dr-add em { margin-left: 0; margin-right: 2px; }
   html[dir='rtl'] .dr-sheet::before { left: auto; right: 9px; }
 }
 
+/* Range sliders (Morning Check): the native thumb and pointer/keyboard value
+   mapping follow `dir` automatically; the painted blue fill must start from
+   that same edge too. Component sets --fill-angle from the active language;
+   this rule is the CSS fallback for any RTL range input without it. */
+html[dir='rtl'] input[type='range'] {
+  --fill-angle: 270deg;
+}
+
 /* Persian input placeholders and buttons use the Persian face too. */
 html[dir='rtl'] input::placeholder,
 html[dir='rtl'] textarea::placeholder {

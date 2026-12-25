@@ -1,4 +1,5 @@
 import { useLang } from "../lib/i18n/react";
+import { fillGradientAngle, rangeFillPercent } from "../lib/i18n/core";
 import { t as i18t } from "../lib/i18n/store";
 import { useEffect, useMemo, useState } from 'react';
 import type { MorningCheck, Profile } from '../lib/types';
@@ -357,16 +358,20 @@ function SliderRow({
   value: number;
   onChange: (v: number) => void;
 }) {
-  useLang();
-  const pct = (value - min) / (max - min) * 100;
-  return <div className="slider-row">
+  // `useLang` re-renders this row on a language switch, so the fill angle and
+  // the input's direction flip together with the page (no reload, no state loss).
+  const lang = useLang();
+  const rtl = fillGradientAngle(lang) === '270deg';
+  const pct = rangeFillPercent(value, min, max);
+  return <div className="slider-row" data-dir={rtl ? 'rtl' : 'ltr'}>
       <div style={{
       minWidth: 0
     }}>
         <div className="slider-label">{label}</div>
         <div className="slider-desc">{desc}</div>
-        <input type="range" min={min} max={max} step={1} value={value} aria-label={label} onChange={e => onChange(Number(e.target.value))} style={{
+        <input type="range" dir={rtl ? 'rtl' : 'ltr'} min={min} max={max} step={1} value={value} aria-label={label} onChange={e => onChange(Number(e.target.value))} style={{
         ['--fill' as string]: `${pct}%`,
+        ['--fill-angle' as string]: fillGradientAngle(lang),
         marginTop: 9
       }} />
         <div className="scale-hint">

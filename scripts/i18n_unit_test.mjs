@@ -106,6 +106,41 @@ t('unknown placeholders are left intact; extra vars are ignored', () => {
   assert.equal(fa('Hello', { any: 'thing' }), 'سلام');
 });
 
+/* --------------------------- slider fill direction ------------------------ */
+t('range slider fill angle follows the language direction (LTR 90deg, RTL 270deg)', () => {
+  assert.equal(C.fillGradientAngle('en'), '90deg');
+  assert.equal(C.fillGradientAngle('fa'), '270deg');
+  assert.notEqual(C.fillGradientAngle('fa'), C.fillGradientAngle('en'));
+});
+t('range fill share is measured from the start edge without inverting the value', () => {
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} vs ${b}`);
+  close(C.rangeFillPercent(3, 1, 10), 22.2222);
+  close(C.rangeFillPercent(8, 1, 10), 77.7778);
+  close(C.rangeFillPercent(3, 1, 5), 50);
+  assert.equal(C.rangeFillPercent(1, 1, 10), 0);
+  assert.equal(C.rangeFillPercent(10, 1, 10), 100);
+  // Persian keeps the same numeric value and the same share from the start
+  // edge; only the painted direction (angle) changes.
+  assert.equal(C.rangeFillPercent(8, 1, 10), C.rangeFillPercent(8, 1, 10));
+  // Out-of-range and malformed values never paint outside the track.
+  assert.equal(C.rangeFillPercent(99, 1, 10), 100);
+  assert.equal(C.rangeFillPercent(-5, 1, 10), 0);
+  assert.equal(C.rangeFillPercent(3, 5, 5), 0);
+  assert.equal(C.rangeFillPercent(3, 1, 10) >= 0 && C.rangeFillPercent(3, 1, 10) <= 100, true);
+});
+t('Morning Check sliders take the fill angle from the active language (regression)', () => {
+  const dir = process.cwd();
+  const css = readFileSync(join(dir, 'src', 'index.css'), 'utf8');
+  assert.match(css, /linear-gradient\(var\(--fill-angle, 90deg\)/);
+  assert.doesNotMatch(css, /linear-gradient\(90deg, var\(--blue-400\)/);
+  const modal = readFileSync(join(dir, 'src', 'components', 'MorningCheckModal.tsx'), 'utf8');
+  assert.match(modal, /fillGradientAngle\(lang\)/);
+  assert.match(modal, /dir=\{rtl \? 'rtl' : 'ltr'\}/);
+  assert.match(modal, /rangeFillPercent\(value, min, max\)/);
+  const rtlCss = readFileSync(join(dir, 'src', 'i18n.css'), 'utf8');
+  assert.match(rtlCss, /html\[dir='rtl'\] input\[type='range'\]\s*\{\s*--fill-angle: 270deg;/);
+});
+
 /* ----------------------------- numbers and dates -------------------------- */
 t('Persian formatNumber keeps Latin digits', () => {
   assert.equal(C.formatNumber(1234.5, 'fa'), '1,234.5');

@@ -42,6 +42,31 @@ export function localeFor(lang: Lang): string {
   return langMeta(lang).tag;
 }
 
+/* ------------------------------- slider fill ------------------------------ */
+
+/**
+ * CSS gradient angle for a horizontal bar that fills from the reading start edge:
+ *   English (LTR) → 90deg  (blue runs left → right)
+ *   Persian (RTL) → 270deg (blue runs right → left)
+ * The native range thumb and pointer/keyboard value mapping follow `dir`
+ * themselves; this keeps the painted fill and the thumb on the same side.
+ */
+export function fillGradientAngle(lang: Lang): '90deg' | '270deg' {
+  return dirFor(lang) === 'rtl' ? '270deg' : '90deg';
+}
+
+/**
+ * Filled share (0–100) of a range slider, measured from the language's start
+ * edge (left in English, right in Persian). The value itself is never inverted:
+ * Persian mode still shows the same number, just anchored to the right.
+ */
+export function rangeFillPercent(value: number, min: number, max: number): number {
+  if (!(max > min)) return 0;
+  const pct = ((value - min) / (max - min)) * 100;
+  if (!Number.isFinite(pct)) return 0;
+  return Math.min(100, Math.max(0, pct));
+}
+
 /* ----------------------------- translators ------------------------------ */
 
 /** Values interpolated into {name} placeholders. */
